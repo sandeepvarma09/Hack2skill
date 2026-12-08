@@ -13,6 +13,15 @@ import { cn } from "@/lib/utils";
 
 type FieldErrors = Partial<Record<keyof ReportInput | "image", string>>;
 
+type SavedReport = { item: Report; matchCount: number | null; claimCode: string | null };
+type ReportResponse = {
+  item?: Report;
+  error?: string;
+  details?: Record<string, string[]>;
+  matching?: { status: "completed" | "failed"; count: number };
+  claimCode?: string | null;
+};
+
 const inputClass =
   "block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-ink-900 ring-1 ring-inset ring-ink-200 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500";
 
@@ -53,9 +62,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
   const [type, setType] = useState<ReportType>(initialType);
   const [image, setImage] = useState<File | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [submitted, setSubmitted] = useState<Report | null>(null);
-  const [matchCount, setMatchCount] = useState<number | null>(null);
-  const [claimCode, setClaimCode] = useState<string | null>(null);
+  const [savedReport, setSavedReport] = useState<SavedReport | null>(null);
   const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -104,6 +111,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting || suggesting) return;
     setServerError(null);
     const formData = new FormData(e.currentTarget);
     // datetime-local has no timezone; send an ISO string from the browser's zone.
@@ -132,9 +140,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
     setSubmitting(true);
     try {
       const res = await fetch("/api/reports", { method: "POST", body: formData });
-      const body = (await res.json().catch(() => null)) as
-        | { item?: Report; error?: string; details?: Record<string, string[]>; matching?: { status: string; count?: number }; claimCode?: string | null }
-        | null;
+      const body = (await res.json().catch(() => null)) as ReportResponse | null;
       if (!res.ok || !body?.item) {
         const fieldErrors: FieldErrors = {};
         for (const [key, messages] of Object.entries(body?.details ?? {})) {
@@ -144,9 +150,11 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
         setServerError(body?.error ?? `Request failed (${res.status})`);
         return;
       }
-      setMatchCount(body.matching?.status === "completed" ? (body.matching.count ?? 0) : null);
-      setClaimCode(body.claimCode ?? null);
-      setSubmitted(body.item);
+      setSavedReport({
+        item: body.item,
+        matchCount: body.matching?.status === "completed" ? (body.matching.count ?? 0) : null,
+        claimCode: body.claimCode ?? null,
+      });
     } catch {
       setServerError("Network error. Check your connection and try again.");
     } finally {
@@ -154,14 +162,14 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
     }
   }
 
-  if (submitted) {
+  if (savedReport) {
+    const { item: submitted, matchCount, claimCode } = savedReport;
     return (
       <Card role="status" aria-live="polite" className="mx-auto max-w-xl p-8 text-center">
         <CheckCircle2 className="mx-auto size-12 text-brand-500" />
         <h2 className="mt-4 text-lg font-semibold text-ink-950">Report saved</h2>
         <p className="mt-2 text-sm text-ink-600">
-          <strong>{submitted.itemName}</strong> is stored with its photo. AI analysis and matching connect in the
-          next phase.
+          <strong>{submitted.itemName}</strong> was saved with its photo.
         </p>
         {submitted.aiAnalysis?.status === "completed" && (
           <p className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-800">
@@ -192,12 +200,13 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
               </Button>
             </div>
             <p className="mt-2 text-xs text-ink-400">
-              Save it now: it is shown only once and is needed to answer verification questions for a match. Do not
-              share it. (Prototype stand-in for user accounts.)
+              Save this code privately. It is displayed once and unlocks ownership verification for this lost report’s matches.
             </p>
           </div>
         )}
-        {matchCount !== null && (
+        {matchCount === null ? (
+          <p className="mt-3 text-sm text-ink-700">AI matching did not complete. Open the report to review Agent activity.</p>
+        ) : (
           <p className="mt-3 text-sm text-ink-700">
             Detective Agent: {matchCount === 0 ? "no possible matches yet. You will see them when similar reports arrive." : (
               <Link href="/matches" className="font-medium text-brand-700 underline">
@@ -212,13 +221,14 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
           </p>
         )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <ButtonLink href={`/reports/${submitted.id}`}>View report & AI analysis</ButtonLink>
+          <ButtonLink href={`/reports/${submitted.id}`}>View report and Agent activity</ButtonLink>
           <Button
             variant="secondary"
             onClick={() => {
-              setSubmitted(null);
+              setSavedReport(null);
               setImage(null);
-              setClaimCode(null);
+              setErrors({});
+              setSuggestion(null);
               setCopied(false);
             }}
           >
@@ -349,7 +359,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
             }}
           />
           {image && (
-            <Button type="button" variant="secondary" className="mt-3 w-full" onClick={suggestFromPhoto} disabled={suggesting}>
+            <Button type="button" variant="secondary" className="mt-3 w-full" onClick={suggestFromPhoto} disabled={suggesting || submitting}>
               {suggesting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4 text-brand-600" />}
               {suggesting ? "Analysing photo…" : "Fill details from photo (AI)"}
             </Button>
@@ -364,7 +374,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
             {serverError}
           </div>
         )}
-        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+        <Button type="submit" size="lg" className="w-full" disabled={submitting || suggesting}>
           {submitting ? (
             <>
               <Loader2 className="size-4 animate-spin" /> Saving report…
