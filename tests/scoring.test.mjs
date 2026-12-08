@@ -184,3 +184,20 @@ test("manual report details rank a similar item without photo analysis", () => {
   assert.ok(ranked[0].matching_score >= 50, "the manual pair should reach ownership verification");
   assert.ok(scorePair(manualLost, manualUnrelated).matching_score < MIN_MATCH_SCORE);
 });
+
+test("ranking returns the same score details as scoring each eligible pair", () => {
+  const candidates = [
+    foundBottle,
+    { ...foundBag, id: "found-closed", status: "closed" },
+    { ...foundBagReworded, id: "found-manual", vision: null },
+    foundBag,
+  ];
+  for (const report of [lostBag, { ...lostBag, vision: null, location: null, occurredAt: null }]) {
+    const expected = candidates.filter((candidate) => canCompare(report, candidate))
+      .map((candidate) => scorePair(report, candidate))
+      .filter((match) => match.matching_score >= MIN_MATCH_SCORE)
+      .sort((a, b) => b.matching_score - a.matching_score || a.found_item_id.localeCompare(b.found_item_id));
+    assert.deepEqual(rankCandidates(report, candidates), expected);
+  }
+  assert.deepEqual(rankCandidates(foundBag, [lostBag]), [scorePair(lostBag, foundBag)]);
+});
