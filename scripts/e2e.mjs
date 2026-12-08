@@ -1,4 +1,4 @@
-// End-to-end test against the running dev server + real Supabase/Gemini.
+// End-to-end test against the running dev server and Supabase. Use --manual without Gemini.
 // Usage: npm run dev (in another terminal), then: node scripts/e2e.mjs [--keep]
 // Reads .env.local itself; never prints key values. Cleans up test data unless --keep.
 import { readFileSync, readdirSync } from "node:fs";
@@ -10,8 +10,12 @@ import { loadEnv } from "./env.mjs";
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const IMAGES_DIR = join(process.cwd(), "..", "test-images");
 const KEEP = process.argv.includes("--keep");
+const MANUAL = process.argv.includes("--manual");
 
-const env = loadEnv(["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "GEMINI_API_KEY", "ADMIN_PASSCODE"]);
+const env = loadEnv([
+  "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "ADMIN_PASSCODE",
+  ...(MANUAL ? [] : ["GEMINI_API_KEY"]),
+]);
 const service = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const anon = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
 
@@ -25,7 +29,7 @@ const SECRET_KEYS = ["private_details", "privateDetails", "ownerNotes", "claim_c
 const leaks = (text) => SECRET_KEYS.filter((k) => text.includes(k));
 
 const MIME = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
-const SYNTHETIC = process.argv.includes("--synthetic");
+const SYNTHETIC = MANUAL || process.argv.includes("--synthetic");
 
 /** Solid-colour PNG test fixture (only with --synthetic; never used as demo data). */
 function solidPng(r, g, b, size = 64) {
@@ -101,7 +105,13 @@ const hoursAgo = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
 try {
   // ---------------------------------------------------------------- Phase 3
   const visions = [];
-  for (const img of images.slice(0, 3)) {
+  if (MANUAL) {
+    const vision = await analyse(images[0]);
+    const disabled = vision.status === 503 && vision.json?.code === "not_configured";
+    record("Manual mode confirms the server has no Gemini key", disabled, vision.status);
+    if (!disabled) throw new Error("Run --manual against a dev server without GEMINI_API_KEY");
+  }
+  for (const img of MANUAL ? [] : images.slice(0, 3)) {
     const t = Date.now();
     const v = await analyse(img);
     visions.push(v.json?.data ?? null);
@@ -147,7 +157,11 @@ try {
   record("Guest cannot create a demo report", guestDemo.status === 401, guestDemo.status);
   record("Lost response has claim code", /^LF-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(lost.json?.claimCode ?? ""), "");
   record("Lost response has no private data", leaks(lost.text).length === 0, leaks(lost.text).join(","));
-  record("Vision saved on lost item", lost.json?.analysis?.status === "completed", `${lost.json?.analysis?.status} ${lost.json?.analysis?.model ?? lost.json?.analysis?.error?.message ?? ""}`);
+  const analysis = lost.json?.analysis;
+  const expectedAnalysis = MANUAL
+    ? analysis?.status === "failed" && analysis.error?.code === "not_configured"
+    : analysis?.status === "completed";
+  record(MANUAL ? "Guest report saved despite unavailable Vision" : "Vision saved on lost item", expectedAnalysis, `${lost.json?.analysis?.status} ${lost.json?.analysis?.model ?? lost.json?.analysis?.error?.message ?? ""}`);
   const claimCode = lost.json?.claimCode;
 
   // Image is publicly reachable
@@ -225,6 +239,9 @@ try {
     return s.expected_answer;
   };
   const answerTexts = secretRows.map((r) => secretOf(r.id));
+  if (MANUAL) {
+    record("Manual mode uses one private ownership question", secretRows.length === 1 && secretRows[0].generated_by === "template", secretRows.length);
+  }
   record("Question response contains NO expected answers", answerTexts.every((ans) => !q.text.toLowerCase().includes(ans.toLowerCase())) && leaks(q.text).length === 0, `generated_by ${secretRows[0]?.generated_by}`);
 
   const submit = (answers) =>
@@ -247,7 +264,7 @@ try {
   const done = await api(`/api/admin/matches/${matchId}/recovered`, { method: "POST", headers: admin, body: "{}" });
   record("Admin marks returned", done.json?.status === "recovered", done.text);
   const { data: items } = await service.from("items").select("id, status").in("id", [lostId, foundId]);
-  record("Both items recovered", items.every((i) => i.status === "recovered"), items.map((i) => i.status).join(","));
+  record("Both items recovered", items.length === 2 && items.every((i) => i.status === "recovered"), items.map((i) => i.status).join(","));
   const { count: ev } = await service.from("recovery_events").select("id", { count: "exact", head: true }).eq("match_id", matchId);
   const { count: nt } = await service.from("notifications").select("id", { count: "exact", head: true }).eq("match_id", matchId);
   record("Events + notifications recorded", ev >= 5 && nt >= 6, `events ${ev}, notifications ${nt}`);
