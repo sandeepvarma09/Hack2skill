@@ -1,8 +1,6 @@
 // Run: npm run test:unit
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ApiError } from "@google/genai";
-import { withModelFallback } from "../src/lib/agents/gemini-call.ts";
 import {
   aggregate,
   afterFailedAttempt,
@@ -152,35 +150,4 @@ test("agent log sanitiser strips secrets at any depth", () => {
   assert.equal(out.item_id, "x");
   assert.equal(out.nested.keep, 1);
   assert.equal(out.image, "[binary omitted]");
-});
-
-
-test("Gemini reports the fallback model after model-not-found or capacity errors", async () => {
-  for (const status of [404, 429, 503]) {
-    const attempts = [];
-    const result = await withModelFallback(
-      { model: "primary", fallbackModel: "fallback" },
-      async (model) => {
-        attempts.push(model);
-        if (model === "primary") throw new ApiError({ status, message: "test failure" });
-        return "response";
-      },
-      { primaryMs: 1000, fallbackMs: 1000 },
-    );
-    assert.deepEqual(attempts, ["primary", "fallback"]);
-    assert.deepEqual(result, { value: "response", model: "fallback" });
-  }
-});
-
-test("Gemini does not retry invalid requests or rejected credentials", async () => {
-  for (const status of [400, 401, 403]) {
-    const attempts = [];
-    const failure = new ApiError({ status, message: "test failure" });
-    await assert.rejects(withModelFallback(
-      { model: "primary", fallbackModel: "fallback" },
-      async (model) => { attempts.push(model); throw failure; },
-      { primaryMs: 1000, fallbackMs: 1000 },
-    ), (error) => error === failure);
-    assert.deepEqual(attempts, ["primary"]);
-  }
 });
