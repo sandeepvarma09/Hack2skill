@@ -113,8 +113,8 @@ export async function analyzeItemImage({
 }
 
 function toFailure(err: unknown): VisionResult {
-  if (err instanceof BlockedError) return fail("blocked", err.message);
-  if (err instanceof InvalidOutputError) return fail("invalid_response", err.message);
+  if (err instanceof BlockedError) return fail("blocked", "Photo analysis was blocked. Enter the item details manually.");
+  if (err instanceof InvalidOutputError) return fail("invalid_response", "Photo analysis returned an invalid result. Enter the item details manually.");
   if (err instanceof GeminiTimeoutError || (err instanceof Error && (err.name === "AbortError" || /abort/i.test(err.message)))) {
     return fail("timeout", "Gemini did not respond in time (primary and fallback model). Retry or fill the details manually.");
   }
@@ -125,6 +125,6 @@ function toFailure(err: unknown): VisionResult {
     if (err.status === 404) return fail("api_error", "Gemini model not found. Check GEMINI_MODEL.");
     return fail("api_error", `Gemini API error ${err.status}`);
   }
-  console.error("Vision Agent failed", err);
+  console.error("Vision Agent failed", { kind: err instanceof Error ? err.constructor.name : typeof err });
   return fail("api_error", "Unexpected error while calling Gemini");
 }
