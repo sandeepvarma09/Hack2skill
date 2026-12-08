@@ -1,0 +1,225 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, CheckCircle2, KeyRound, Loader2, Lock, ShieldQuestion } from "lucide-react";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { formatDateTime } from "@/lib/utils";
+import type { AgentRun } from "@/types";
+import { AgentActivityList } from "@/components/agents/agent-activity";
+
+interface Question {
+  id: string;
+  question: string;
+  generatedBy: "ai" | "template";
+}
+
+interface VerificationState {
+  status: string;
+  questions: Question[];
+  attemptsRemaining: number;
+  lockedUntil: string | null;
+}
+
+interface ActivityEvent {
+  id: string;
+  eventType: string;
+  actor: string;
+  detail: { from?: string; to?: string; note?: string | null };
+  createdAt: string;
+}
+
+const inputClass =
+  "block w-full rounded-lg bg-white px-3 py-2 text-sm text-ink-900 ring-1 ring-inset ring-ink-200 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500";
+
+const pretty = (s?: string) => (s ?? "").replace(/_/g, " ");
+
+/**
+ * Claimant panel: unlocks with the claim code, shows question TEXT only and
+ * posts answers to the server. Expected answers never reach the browser.
+ */
+export function VerificationPanel({ matchId }: { matchId: string }) {
+  const router = useRouter();
+  const [claimCode, setClaimCode] = useState("");
+  const [state, setState] = useState<VerificationState | null>(null);
+  const [events, setEvents] = useState<ActivityEvent[]>([]);
+  const [runs, setRuns] = useState<AgentRun[] | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ result: string; message: string } | null>(null);
+  // Computed when data loads (not during render) to keep rendering pure.
+  const [locked, setLocked] = useState(false);
+
+  async function load(code = claimCode) {
+    setLoading(true);
+    setError(null);
+    try {
+      const headers = { "x-claim-code": code.trim() };
+      const [res, act, agentRes] = await Promise.all([
+        fetch(`/api/matches/${matchId}/verification`, { headers }),
+        fetch(`/api/matches/${matchId}/activity`, { headers }),
+        fetch(`/api/matches/${matchId}/agent-activity`, { headers }),
+      ]);
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(body?.error ?? `Request failed (${res.status})`);
+        setState(null);
+        return;
+      }
+      const next = body as VerificationState;
+      setState(next);
+      setLocked(Boolean(next.lockedUntil && Date.parse(next.lockedUntil) > Date.now()));
+      if (act.ok) setEvents(((await act.json()) as { events: ActivityEvent[] }).events);
+      if (agentRes.ok) setRuns(((await agentRes.json()) as { runs: AgentRun[] }).runs);
+    } catch {
+      setError("Network error. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!state) return;
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    try {
+      const res = await fetch(`/api/matches/${matchId}/verification/answers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          claimCode: claimCode.trim(),
+          answers: state.questions.map((q) => ({ questionId: q.id, answer: answers[q.id] ?? "" })),
+        }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(body?.error ?? `Request failed (${res.status})`);
+      } else {
+        setResult({ result: body.result, message: body.message });
+        setAnswers({});
+      }
+      await load();
+      router.refresh();
+    } catch {
+      setError("Network error. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader title="Ownership verification" description="For the person who reported this item as lost" />
+      <div className="space-y-4 p-5">
+        {!state ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              load();
+            }}
+            className="space-y-3"
+          >
+            <label htmlFor="claimCode" className="flex items-center gap-2 text-sm font-medium text-ink-800">
+              <KeyRound className="size-4 text-brand-600" /> Your claim code
+            </label>
+            <input
+              id="claimCode"
+              value={claimCode}
+              onChange={(e) => setClaimCode(e.target.value)}
+              placeholder="LF-XXXX-XXXX"
+              autoComplete="off"
+              className={`${inputClass} font-mono uppercase`}
+            />
+            <Button type="submit" className="w-full" disabled={loading || claimCode.trim().length < 6}>
+              {loading && <Loader2 className="size-4 animate-spin" />} Unlock verification
+            </Button>
+            <p className="text-xs text-ink-500">
+              You got this code when you reported the item as lost. Prototype stand-in for user accounts.
+            </p>
+          </form>
+        ) : state.status === "verification_pending" && state.questions.length > 0 ? (
+          <form onSubmit={submit} className="space-y-4">
+            {state.questions.map((q, i) => (
+              <div key={q.id}>
+                <label htmlFor={`a-${q.id}`} className="mb-1.5 flex items-start gap-2 text-sm font-medium text-ink-800">
+                  <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-brand-600" />
+                  {i + 1}. {q.question}
+                </label>
+                <input
+                  id={`a-${q.id}`}
+                  value={answers[q.id] ?? ""}
+                  onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                  maxLength={300}
+                  disabled={Boolean(locked)}
+                  className={inputClass}
+                />
+              </div>
+            ))}
+            <p className="text-xs text-ink-500">
+              {state.questions[0]?.generatedBy === "ai"
+                ? "Questions written by Google Gemini from the owner's private details. "
+                : "Standard question (generated without AI). "}
+              {state.attemptsRemaining} attempt(s) remaining.
+              {locked && ` Locked until ${formatDateTime(state.lockedUntil!)} after a wrong attempt.`}
+            </p>
+            <Button type="submit" className="w-full" disabled={loading || Boolean(locked)}>
+              {loading && <Loader2 className="size-4 animate-spin" />} Submit answers
+            </Button>
+          </form>
+        ) : (
+          <p className="rounded-lg bg-ink-50 p-3 text-sm text-ink-700">
+            Current status: <strong>{pretty(state.status)}</strong>. No questions to answer right now.
+          </p>
+        )}
+
+        {result && (
+          <p
+            role="status"
+            className={`flex items-start gap-2 rounded-lg p-3 text-sm ${
+              result.result === "passed" ? "bg-brand-50 text-brand-800" : result.result === "uncertain" ? "bg-amber-50 text-amber-900" : "bg-rose-50 text-rose-700"
+            }`}
+          >
+            {result.result === "passed" ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0" />}
+            {result.message}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {error}
+          </p>
+        )}
+
+        <p className="flex items-start gap-1.5 text-xs text-ink-500">
+          <Lock className="mt-0.5 size-3.5 shrink-0" />
+          Questions come from private details only the owner gave. Answers are checked on the server; the expected
+          answers are never sent to your browser.
+        </p>
+
+        {events.length > 0 && (
+          <div className="border-t border-ink-100 pt-4">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Activity</h3>
+            <ol className="space-y-2 text-xs text-ink-600">
+              {events.map((ev) => (
+                <li key={ev.id}>
+                  <span className="text-ink-500">{formatDateTime(ev.createdAt)}</span> · {ev.actor}:{" "}
+                  {ev.detail.to ? `${pretty(ev.detail.from)} → ${pretty(ev.detail.to)}` : pretty(ev.eventType)}
+                  {ev.detail.note ? ` (${ev.detail.note})` : ""}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        {runs && (
+          <div className="-mx-5 border-t border-ink-100">
+            <h3 className="px-5 pt-4 text-xs font-semibold uppercase tracking-wide text-ink-500">Agent activity</h3>
+            <AgentActivityList runs={runs} />
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}

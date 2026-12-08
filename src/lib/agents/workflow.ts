@@ -1,0 +1,90 @@
+/**
+ * Match workflow state machine. Every status change goes through
+ * assertTransition(). Pure module (no I/O) so it can be unit-tested.
+ */
+import type { RecoveryStatus, ReportStatus, VerificationStatus } from "../../types";
+
+export const WORKFLOW_STATUSES = [
+  "potential_match",
+  "verification_pending",
+  "verification_passed",
+  "manual_review",
+  "recovery_in_progress",
+  "recovered",
+  "rejected",
+] as const;
+
+export type WorkflowStatus = (typeof WORKFLOW_STATUSES)[number];
+
+export const TRANSITIONS: Record<WorkflowStatus, readonly WorkflowStatus[]> = {
+  potential_match: ["verification_pending", "manual_review", "rejected"],
+  verification_pending: ["verification_passed", "manual_review", "rejected"],
+  manual_review: ["verification_pending", "verification_passed", "rejected"],
+  verification_passed: ["recovery_in_progress", "rejected"],
+  recovery_in_progress: ["recovered", "rejected"],
+  recovered: [],
+  rejected: [],
+};
+
+export class WorkflowError extends Error {
+  readonly from: WorkflowStatus;
+  readonly to: WorkflowStatus;
+  constructor(from: WorkflowStatus, to: WorkflowStatus) {
+    super(`Illegal workflow transition: ${from} -> ${to}`);
+    this.name = "WorkflowError";
+    this.from = from;
+    this.to = to;
+  }
+}
+
+export function canTransition(from: WorkflowStatus, to: WorkflowStatus): boolean {
+  return TRANSITIONS[from].includes(to);
+}
+
+export function assertTransition(from: WorkflowStatus, to: WorkflowStatus): void {
+  if (!canTransition(from, to)) throw new WorkflowError(from, to);
+}
+
+export function isTerminal(status: WorkflowStatus): boolean {
+  return TRANSITIONS[status].length === 0;
+}
+
+/** Legacy mirror columns kept in sync with workflow_status. */
+export function mirrorsFor(status: WorkflowStatus): {
+  verification_status: VerificationStatus;
+  recovery_status: RecoveryStatus;
+} {
+  const verification_status: VerificationStatus =
+    status === "potential_match"
+      ? "pending"
+      : status === "verification_pending" || status === "manual_review"
+        ? "in_progress"
+        : status === "rejected"
+          ? "rejected"
+          : "verified";
+  const recovery_status: RecoveryStatus =
+    status === "recovery_in_progress"
+      ? "in_progress"
+      : status === "recovered"
+        ? "recovered"
+        : status === "rejected"
+          ? "cancelled"
+          : "not_started";
+  return { verification_status, recovery_status };
+}
+
+const ITEM_RANK: Record<ReportStatus, number> = { open: 0, matched: 1, verifying: 2, recovered: 3, closed: 3 };
+
+/** Item status implied by a match entering `status`, or null for no change. */
+export function itemStatusFor(status: WorkflowStatus): ReportStatus | null {
+  if (status === "recovered") return "recovered";
+  if (status === "verification_pending" || status === "manual_review" || status === "verification_passed" || status === "recovery_in_progress") {
+    return "verifying";
+  }
+  return null;
+}
+
+/** Items only move forward: never downgrade (e.g. a recovered item stays recovered). */
+export function shouldUpdateItem(current: ReportStatus, next: ReportStatus): boolean {
+  return ITEM_RANK[next] > ITEM_RANK[current];
+}

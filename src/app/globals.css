@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@theme {
+  /* Brand: deep teal "campus signal" */
+  --color-brand-50: #eefbf8;
+  --color-brand-100: #d5f4ec;
+  --color-brand-200: #aee8da;
+  --color-brand-300: #78d4c2;
+  --color-brand-400: #43b9a5;
+  --color-brand-500: #229d8b;
+  --color-brand-600: #157e71;
+  --color-brand-700: #14655c;
+  --color-brand-800: #14514b;
+  --color-brand-900: #13433f;
+  --color-brand-950: #062725;
+
+  /* Neutral ink */
+  --color-ink-50: #f6f7f9;
+  --color-ink-100: #eceef2;
+  --color-ink-200: #d6dae2;
+  --color-ink-300: #b2b9c7;
+  --color-ink-400: #8792a6;
+  --color-ink-500: #5f6a80;
+  --color-ink-600: #525c71;
+  --color-ink-700: #434b5c;
+  --color-ink-800: #3a404e;
+  --color-ink-900: #22262f;
+  --color-ink-950: #14161c;
+}
+
+body {
+  background: var(--color-ink-50);
+  color: var(--color-ink-900);
+}
