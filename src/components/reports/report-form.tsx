@@ -29,7 +29,7 @@ const inputClass =
 function fieldAccessibility(name: keyof ReportInput, error?: string, hasHint = false) {
   return {
     "aria-invalid": error ? true : undefined,
-    "aria-describedby": error || hasHint ? `${name}-message` : undefined,
+    "aria-describedby": [error || hasHint ? `${name}-message` : null, name === "privateDetails" ? "private-details-hint" : null].filter(Boolean).join(" ") || undefined,
   };
 }
 
@@ -41,6 +41,7 @@ function Field({
   optional,
   children,
   className,
+  labelClassName,
 }: {
   label: string;
   name: string;
@@ -49,12 +50,13 @@ function Field({
   optional?: boolean;
   children: ReactNode;
   className?: string;
+  labelClassName?: string;
 }) {
   return (
     <div className={className}>
-      <label htmlFor={name} className="mb-1.5 flex items-center gap-2 text-sm font-medium text-ink-800">
+      <label htmlFor={name} className={cn("mb-1.5 flex items-center gap-2 text-sm font-medium text-ink-800", labelClassName)}>
         {label}
-        {optional && <span className="text-xs font-normal text-ink-500">Optional</span>}
+        {optional && <span className="text-xs font-normal text-current opacity-80">Optional</span>}
       </label>
       {children}
       {error ? (
@@ -122,7 +124,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
       if (d.brand !== "Unknown") set("brand", d.brand);
       set("itemName", d.object_type);
       set("description", [d.object_type, ...d.distinguishing_features].join(". "));
-      setSuggestion(`Filled from the photo by Gemini (${Math.round(d.confidence * 100)}% confidence). Check and edit before submitting.`);
+      setSuggestion(`Suggested details from the photo by Gemini (${Math.round(d.confidence * 100)}% confidence). Check and edit before submitting.`);
     } catch {
       setSuggestion("AI analysis unavailable: network error. Fill the fields manually.");
     } finally {
@@ -307,12 +309,12 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
         </fieldset>
 
         <Field label="Item name" name="itemName" error={errors.itemName}>
-          <input id="itemName" name="itemName" {...fieldAccessibility("itemName", errors.itemName)} className={inputClass} placeholder="e.g. Black HP laptop backpack" />
+          <input id="itemName" name="itemName" required {...fieldAccessibility("itemName", errors.itemName)} className={inputClass} placeholder="e.g. Black HP laptop backpack" />
         </Field>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Category" name="category" error={errors.category}>
-            <select id="category" name="category" {...fieldAccessibility("category", errors.category)} defaultValue="" className={inputClass}>
+            <select id="category" name="category" required {...fieldAccessibility("category", errors.category)} defaultValue="" className={inputClass}>
               <option value="" disabled>
                 Select a category
               </option>
@@ -324,7 +326,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
             </select>
           </Field>
           <Field label="Colour" name="colour" error={errors.colour}>
-            <input id="colour" name="colour" {...fieldAccessibility("colour", errors.colour)} className={inputClass} placeholder="e.g. Black" />
+            <input id="colour" name="colour" required {...fieldAccessibility("colour", errors.colour)} className={inputClass} placeholder="e.g. Black" />
           </Field>
           <Field label="Brand" name="brand" optional error={errors.brand}>
             <input id="brand" name="brand" {...fieldAccessibility("brand", errors.brand)} className={inputClass} placeholder="e.g. HP" />
@@ -334,7 +336,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
             name="occurredAt"
             error={errors.occurredAt}
           >
-            <input id="occurredAt" name="occurredAt" {...fieldAccessibility("occurredAt", errors.occurredAt)} type="datetime-local" className={inputClass} />
+            <input id="occurredAt" name="occurredAt" required {...fieldAccessibility("occurredAt", errors.occurredAt)} type="datetime-local" className={inputClass} />
           </Field>
         </div>
 
@@ -343,7 +345,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
           name="location"
           error={errors.location}
         >
-          <input id="location" name="location" {...fieldAccessibility("location", errors.location)} className={inputClass} placeholder="e.g. Central Library, 2nd floor" />
+          <input id="location" name="location" required {...fieldAccessibility("location", errors.location)} className={inputClass} placeholder="e.g. Central Library, 2nd floor" />
         </Field>
 
         <Field
@@ -352,7 +354,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
           error={errors.description}
           hint="Visible features help matching: stickers, scratches, keychains, contents."
         >
-          <textarea id="description" name="description" {...fieldAccessibility("description", errors.description, true)} rows={4} className={inputClass} />
+          <textarea id="description" name="description" required {...fieldAccessibility("description", errors.description, true)} rows={4} className={inputClass} />
         </Field>
 
         {isLost && (
@@ -360,6 +362,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
             <Field
               label="Private ownership details"
               name="privateDetails"
+              labelClassName="text-white"
               optional
               error={errors.privateDetails}
             >
@@ -372,7 +375,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
                 placeholder="e.g. Lock-screen photo is a beach; inner pocket has a library card ending 4521"
               />
             </Field>
-            <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-400">
+            <p id="private-details-hint" className="mt-2 flex items-start gap-1.5 text-xs text-ink-400">
               <Lock className="mt-0.5 size-3.5 shrink-0 text-brand-300" />
               Private. Never shown to finders. Used only to create verification questions.
             </p>
