@@ -168,3 +168,39 @@ test("mobile navigation opens and closes with a keyboard and restores focus", as
   await close.press("Enter");
   await assertFocused(page, open, "#app-nav-toggle");
 });
+
+test("the Vision Agent handles a valid photo when no provider is configured", async () => {
+  const form = new FormData();
+  form.set("image", new Blob([photo.buffer], { type: photo.mimeType }), photo.name);
+  const response = await fetch(new URL("/api/vision/analyze", baseURL), { method: "POST", body: form });
+  assert.equal(response.status, 503);
+  const result = await response.json();
+  assert.equal(result.code, "not_configured");
+  assert.equal(typeof result.error, "string");
+  assert.equal(Object.hasOwn(result, "data"), false);
+});
+
+test("the Vision Agent returns a validation error for an empty photo upload", async () => {
+  const form = new FormData();
+  form.set("image", new Blob([], { type: photo.mimeType }), photo.name);
+  const response = await fetch(new URL("/api/vision/analyze", baseURL), { method: "POST", body: form });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "An item photo is required" });
+});
+
+test("the staff review queue requires a session", async () => {
+  const response = await fetch(new URL("/api/admin/review-queue", baseURL));
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "Admin login required" });
+});
+
+test("confirming a handover requires a staff session", async () => {
+  const url = new URL("/api/admin/matches/00000000-0000-4000-8000-000000000001/recovered", baseURL);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ note: "Fixture handover" }),
+  });
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "Admin login required" });
+});
