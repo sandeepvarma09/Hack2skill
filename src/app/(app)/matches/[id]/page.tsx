@@ -191,8 +191,7 @@ export default async function MatchDetailsPage({ params }: PageProps<"/matches/[
           <AgentActivityCard runs={runs.ok ? runs.data : null} error={runs.ok ? null : runs.message} />
         ) : (
           <p className="rounded-xl bg-white p-4 text-sm text-ink-500 ring-1 ring-ink-200/70">
-            Agent activity for this match is visible to staff (log in at /admin) and to the owner after unlocking
-            verification with the claim code.
+            Owners can see Agent activity after unlocking verification with the private claim code.
           </p>
         )}
       </div>
