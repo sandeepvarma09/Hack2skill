@@ -1,113 +1,84 @@
-import { ArrowRight, Eye, PackagePlus, PackageSearch, Route, ScanSearch, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, LayoutDashboard, PackagePlus, PackageSearch, ScanSearch } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
-import { ButtonLink } from "@/components/ui/button";
 
-const AGENTS = [
+const reportOptions = [
   {
-    icon: Eye,
-    name: "Vision Agent",
-    text: "Reads each photo and extracts category, colour, brand and distinctive marks as structured data.",
+    href: "/report/lost",
+    label: "Report a lost item",
+    detail: "Describe what’s missing and where you last saw it.",
+    icon: PackageSearch,
   },
   {
-    icon: ScanSearch,
-    name: "Detective Agent",
-    text: "Compares lost and found reports on visuals, description, place and time, then ranks matches with reasons.",
+    href: "/report/found",
+    label: "Report a found item",
+    detail: "Share a photo and where you found it.",
+    icon: PackagePlus,
   },
-  {
-    icon: ShieldCheck,
-    name: "Verification Agent",
-    text: "Asks ownership questions built from private details the finder never sees.",
-  },
-  {
-    icon: Route,
-    name: "Recovery Agent",
-    text: "Moves each case from match to handover, updates status and notifies both people.",
-  },
-];
-
-const STEPS = ["Report a lost or found item", "Analyse the photo", "Review AI matches", "Verify ownership and confirm return"];
+] as const;
 
 export default function Home() {
   return (
-    <div className="flex-1 bg-white">
+    <div className="flex-1 bg-ink-50">
       <a
         href="#main"
         className="sr-only z-50 rounded-lg bg-white px-4 py-2 text-sm font-medium text-brand-800 shadow-lg ring-2 ring-brand-500 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
         Skip to main content
       </a>
-      <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Logo />
-        <ButtonLink href="/dashboard" variant="secondary" size="sm">
-          Open dashboard
-        </ButtonLink>
+      <header className="border-b border-ink-200 bg-white">
+        <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
+          <Logo />
+          <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-brand-600">
+            <LayoutDashboard aria-hidden="true" className="size-4" /> Dashboard
+          </Link>
+        </div>
       </header>
 
-      <main id="main" tabIndex={-1} className="outline-none">
-      <section className="relative overflow-hidden">
-        <div
-          aria-hidden
-          className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,var(--color-brand-100),transparent_60%)]"
-        />
-        <div className="mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-medium text-brand-700 ring-1 ring-brand-200">
-            <span className="size-1.5 rounded-full bg-brand-500" /> Built for campuses and public spaces
-          </p>
-          <h1 className="mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-ink-950 sm:text-6xl">
-            Lost &amp; Found <span className="text-brand-600">AI Detective</span>
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg text-ink-600">
-            Report a lost or found item on campus. The Vision Agent analyses the photo and the Detective Agent ranks
-            likely matches. The Verification Agent checks ownership and staff confirm the return.
-          </p>
-          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href="/report/lost" size="lg">
-              <PackageSearch className="size-5" /> I lost something
-            </ButtonLink>
-            <ButtonLink href="/report/found" size="lg" variant="secondary">
-              <PackagePlus className="size-5" /> I found something
-            </ButtonLink>
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-12 pt-7 outline-none sm:px-8 sm:pb-16 sm:pt-12">
+        <div className="grid overflow-hidden rounded-3xl border border-ink-200 bg-white lg:grid-cols-[0.88fr_1.12fr]">
+          <div className="flex flex-col justify-center bg-ink-950 px-6 py-9 text-white sm:px-10 sm:py-12 lg:px-12 lg:py-16">
+            <h1 className="text-4xl font-semibold leading-[1.08] sm:text-5xl lg:text-6xl">
+              Campus lost &amp; found
+            </h1>
+            <p className="mt-5 max-w-sm text-base leading-relaxed text-ink-300">
+              Report an item, review possible matches, and use your private claim code to verify ownership.
+            </p>
           </div>
 
-          <ol className="mt-16 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {STEPS.map((step, i) => (
-              <li key={step} className="flex items-center gap-3 rounded-xl bg-white/80 p-4 ring-1 ring-ink-200/70">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink-950 text-xs font-semibold text-white">
-                  {i + 1}
-                </span>
-                <span className="text-sm font-medium text-ink-800">{step}</span>
-              </li>
-            ))}
-          </ol>
+          <section aria-labelledby="start-report" className="px-5 py-7 sm:px-9 sm:py-10">
+            <h2 id="start-report" className="mb-4 text-xl font-semibold text-ink-950">Start a report</h2>
+            <div className="space-y-3">
+              {reportOptions.map(({ href, label, detail, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="group flex items-center gap-3 rounded-2xl border border-ink-200 bg-white p-4 transition-colors hover:border-brand-500 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:gap-4 sm:p-5"
+                >
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-100 text-brand-800 sm:size-12">
+                    <Icon aria-hidden="true" className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-ink-950">{label}</span>
+                    <span className="mt-1 block text-sm text-ink-600">{detail}</span>
+                  </span>
+                  <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-brand-700" />
+                </Link>
+              ))}
+            </div>
+          </section>
         </div>
-      </section>
 
-      <section className="bg-ink-950 py-20 text-white">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">One orchestrator, four specialised agents</h2>
-          <p className="mt-3 max-w-2xl text-ink-400">
-            The orchestrator runs each agent as needed and records its outcome in Agent activity.
-          </p>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {AGENTS.map(({ icon: Icon, name, text }) => (
-              <div key={name} className="rounded-xl bg-white/5 p-5 ring-1 ring-white/10">
-                <span className="grid size-10 place-items-center rounded-lg bg-brand-500/15 text-brand-300">
-                  <Icon className="size-5" />
-                </span>
-                <h3 className="mt-4 font-semibold">{name}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-400">{text}</p>
-              </div>
-            ))}
+        <section aria-labelledby="existing-reports" className="mt-5 flex flex-col gap-4 rounded-2xl border border-ink-200 bg-white px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <div>
+            <h2 id="existing-reports" className="text-xl font-semibold text-ink-950">Already filed a report?</h2>
+            <p className="mt-1 text-sm text-ink-600">Look through likely matches to find your item.</p>
           </div>
-          <ButtonLink href="/dashboard" className="mt-10" size="lg">
-            Explore the dashboard <ArrowRight className="size-5" />
-          </ButtonLink>
-        </div>
-      </section>
-
+          <Link href="/matches" className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+            <ScanSearch aria-hidden="true" className="size-4" /> Review AI matches
+          </Link>
+        </section>
       </main>
-
-      <footer className="py-8 text-center text-xs text-ink-500">Lost &amp; Found AI Detective · Hackathon prototype</footer>
     </div>
   );
 }
