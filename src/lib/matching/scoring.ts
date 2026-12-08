@@ -388,22 +388,16 @@ function timeSignal(lost: MatchableItem, found: MatchableItem): Signal {
     return { score: null, weight: WEIGHTS.time, available: false, detail: "Not enough information" };
   }
   const hours = (tFound - tLost) / HOUR;
-  if (hours < -2) {
-    return {
-      score: 0.05,
-      weight: WEIGHTS.time,
-      available: true,
-      detail: `found ${Math.round(-hours)} h before reported loss`,
-    };
-  }
-  const score = Math.exp(-Math.max(0, hours) / 72);
-  const span = Math.abs(hours) < 1 ? "within an hour" : hours < 48 ? `${Math.round(hours)} h` : `${Math.round(hours / 24)} days`;
+  const score = hours < -2 ? 0.05 : Math.exp(-Math.max(0, hours) / 72);
+  const elapsed = Math.abs(hours);
+  const span = elapsed < 1 ? "within an hour" : elapsed < 48 ? `${Math.round(elapsed)} h` : `${Math.round(elapsed / 24)} days`;
+  const timing = hours === 0 ? "at the time of the reported loss" : `${span} ${hours < 0 ? "before" : "after"} the reported loss`;
   return {
     score,
     weight: WEIGHTS.time,
     available: true,
-    detail: `found ${span} after loss`,
-    reasons: (score >= 0.5 ? [`Found ${span === "within an hour" ? span : `${span} after`} it was reported lost`] : []),
+    detail: `found ${timing}`,
+    reasons: score >= 0.5 ? [`Found ${timing}`] : [],
   };
 }
 
