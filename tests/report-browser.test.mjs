@@ -149,3 +149,22 @@ test("the sample case shows a real ranked match and answer check without service
   assert.match(await page.getByText(/Answer check:/).textContent(), /Answer check: matched\./);
   await page.getByRole("heading", { name: "Confirm the handover" }).waitFor();
 });
+
+test("mobile navigation opens and closes with a keyboard and restores focus", async (t) => {
+  const page = await openMobilePage(t, "/dashboard");
+  const open = page.getByRole("button", { name: "Open navigation", exact: true });
+  const close = page.getByRole("button", { name: "Close navigation", exact: true });
+  await page.keyboard.press("Tab");
+  await assertFocused(page, page.getByRole("link", { name: "Skip to main content" }), 'a[href="#main"]');
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.id === "main");
+  await open.press("Enter");
+  await assertFocused(page, close, "#app-nav-close");
+  assert.equal(await page.locator("#main").evaluate((main) => main.closest("[inert]") !== null), true);
+  await page.keyboard.press("Escape");
+  await assertFocused(page, open, "#app-nav-toggle");
+  await open.press("Enter");
+  await assertFocused(page, close, "#app-nav-close");
+  await close.press("Enter");
+  await assertFocused(page, open, "#app-nav-toggle");
+});
