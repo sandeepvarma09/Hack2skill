@@ -20,6 +20,12 @@ Campus lost-and-found records are often scattered across desks and chats. A desc
 
 For a manual walkthrough, follow the [two-minute demo](docs/DEMO_SCRIPT.md). For an automated live run, follow [local setup](docs/RUNNING_LOCALLY.md), then run `npm run test:e2e` with the configured test services and photos. The [end-to-end script](scripts/e2e.mjs) checks report creation, ranking, attempt cooldown, staff review, return, and data access boundaries. Run `npm run test:unit` without service credentials to verify scoring, workflow, answer checks, and log redaction.
 
+## Evaluate without a Gemini key
+
+Run `npm ci` and `npm run test:unit` to check deterministic matching, ownership answers, recovery transitions, and log redaction. The unit tests use no service credentials. The [CI workflow](.github/workflows/ci.yml) also checks lint, types, and the production build.
+
+Without Gemini, reporters enter item details manually. Photos are saved with reports, matching uses the supplied fields, and ownership verification uses a question based on the reporter’s private details or routes the case to staff review. The manual path still uses Supabase for data and photos. For a configured test backend, `npm run test:e2e -- --manual` exercises guest reporting, matching, verification, and staff-confirmed recovery with synthetic photos and no Gemini key. See [local setup](docs/RUNNING_LOCALLY.md).
+
 ## Architecture
 
 ```mermaid
@@ -121,4 +127,4 @@ Gemini runs on the server through the `@google/genai` SDK. Vision and Verificati
 | Verification Agent (`src/lib/agents/verification-agent.ts`) | Writes 3–5 ownership questions | Owner's private notes + public info marked "do not ask about this" | question, expected answer, accepted variants (answers stored server-only) |
 | Detective Agent (`src/lib/agents/detective-agent.ts`) | Writes a short hedged explanation for the top match | The deterministic score breakdown and reasons | Plain text (the score itself never comes from the LLM) |
 
-Reliability: each call has its own time limit; when the primary model (`gemini-4-hydrogen` by default) is unavailable, overloaded or slow, the server tries `GEMINI_FALLBACK_MODEL` (`gemini-3.5-flash-lite` by default). The model that actually answered is stored and shown in the UI ("Analysed by Google Gemini · model") and in the Agent activity log. If Gemini fails entirely, the report is still saved, the failure is shown, and the user can enter details manually; no AI output is ever faked.
+Reliability: each call has its own time limit; when the primary model (`gemini-4-hydrogen` by default) is overloaded or slow, the server falls back once to `GEMINI_FALLBACK_MODEL` (`gemini-3.5-flash-lite` by default). The model that actually answered is stored and shown in the UI ("Analysed by Google Gemini · model") and in the Agent activity log. If Gemini fails entirely, the report is still saved, the failure is shown, and the user can enter details manually; no AI output is ever faked.
