@@ -6,6 +6,20 @@ AI-powered lost-and-found platform for campuses. People report lost or found ite
 
 Hackathon prototype · Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres + Storage) · Google Gemini.
 
+## Problem statement and acceptance checks
+
+Campus lost-and-found records are often scattered across desks and chats. A description or photo can point to a likely match, but a match alone cannot establish ownership or confirm that an item was returned. The app gives students and staff a single workflow from report to handover.
+
+| Outcome | What to verify | Implementation |
+|---|---|---|
+| Capture lost and found reports | Sign in, submit a photo and item details, then open the saved report from your profile. A lost report also issues a claim code. | [Report API](src/app/api/reports/route.ts) · [Report form](src/components/reports/report-form.tsx) |
+| Identify likely matches | Open AI matches to inspect the ranked candidates, score breakdown and available signals. A dissimilar item should rank below a near match or be excluded. | [Detective Agent](src/lib/agents/detective-agent.ts) · [Scoring tests](tests/scoring.test.mjs) |
+| Verify ownership privately | Use the lost report’s claim code to open the questions. A wrong answer starts a cooldown, while a correct answer can advance the case. Incomplete evidence can go to staff review. | [Verification Agent](src/lib/agents/verification-agent.ts) · [Verification tests](tests/verification.test.mjs) |
+| Coordinate and confirm return | A staff member reviews the case or marks the item returned after handover. The recovery timeline shows the status changes. | [Recovery Agent](src/lib/agents/recovery-agent.ts) · [Workflow rules](src/lib/agents/workflow.ts) |
+| Explain how agents contributed | Inspect the Agent activity and AI analysis panels for the model or fallback used and the recorded outcome. Private answers and claim codes stay out of agent logs. | [Orchestrator](src/lib/agents/orchestrator.ts) · [Log sanitiser](src/lib/agents/sanitize.ts) |
+
+For a manual walkthrough, follow the [two-minute demo](docs/DEMO_SCRIPT.md). For an automated live run, follow [local setup](docs/RUNNING_LOCALLY.md), then run `npm run test:e2e` with the configured test services and photos. The [end-to-end script](scripts/e2e.mjs) checks report creation, ranking, attempt cooldown, staff review, return, and data access boundaries. Run `npm run test:unit` without service credentials to verify scoring, workflow, answer checks, and log redaction.
+
 ## Architecture
 
 ```mermaid
@@ -99,7 +113,7 @@ src/
 
 ## How Google Gemini is used
 
-Gemini is called only from server code (`GEMINI_API_KEY` never reaches the browser), through the official `@google/genai` SDK. Every call uses **structured JSON output** (`responseMimeType: application/json` + a JSON schema generated from zod), and the reply is validated with zod before it is used.
+Gemini runs on the server through the `@google/genai` SDK. Vision and Verification request structured JSON and validate it with Zod. Detective requests a short plain-text explanation of a score the application has already calculated. The API key stays on the server.
 
 | Where | What Gemini does | Input | Validated output |
 |---|---|---|---|
