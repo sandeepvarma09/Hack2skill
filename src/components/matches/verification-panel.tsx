@@ -73,8 +73,8 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
     const next = body as VerificationState;
     setState(next);
     setLocked(Boolean(next.lockedUntil && Date.parse(next.lockedUntil) > Date.now()));
-    setEvents(activity.status === "fulfilled" ? activity.value : []);
-    setRuns(agentActivity.status === "fulfilled" ? agentActivity.value : null);
+    setEvents(activity.status === "fulfilled" ? activity.value ?? [] : []);
+    setRuns(agentActivity.status === "fulfilled" ? agentActivity.value ?? null : null);
     return null;
   }
 
@@ -110,6 +110,8 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
       const body = await res.json().catch(() => null);
       if (!res.ok || !body) {
         setError(body?.error ?? `Request failed (${res.status})`);
+        // A conflict can mean the attempt state changed on the server.
+        if (res.status === 409) await refreshVerification(claimCode.trim()).catch(() => null);
         return;
       }
       setResult({ result: body.result, message: body.message });
