@@ -33,8 +33,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const privateApiHeaders = [{ key: "Cache-Control", value: "no-store" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/api/admin/:path*", headers: privateApiHeaders },
+      { source: "/api/matches/:id/verification/:path*", headers: privateApiHeaders },
+    ];
   },
   cacheComponents: true,
   partialPrefetching: true,
