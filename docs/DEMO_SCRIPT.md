@@ -1,5 +1,13 @@
 # 2-minute demo script
 
+## Public demo for judges
+
+Open the [sample lost-item recovery](https://hack2skill-sandy.vercel.app/demo) to see the real scorer rank fictional reports and the ownership checker evaluate a sample answer. The sample illustrates the handover without writing to the database. It needs no account or Gemini key.
+
+## Full walkthrough with configured services
+
+The recording script below assumes a local instance with Supabase and Gemini configured. For an automated run with Supabase and no Gemini key, follow [local setup](RUNNING_LOCALLY.md) and run `npm run test:e2e -- --manual`.
+
 **Before judging:** follow [the local setup guide](RUNNING_LOCALLY.md) to configure the services, apply the migrations, and start the app. Prepare demo photos and run `npm run seed:demo` once. Open two tabs:
 1. http://localhost:3000/report/found (open the public report form)
 2. http://localhost:3000/matches
