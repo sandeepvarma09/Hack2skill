@@ -14,6 +14,6 @@ Creating a report runs Vision, Detective and Verification in one request, which 
 
 ## Notes
 
-- `ADMIN_PASSCODE` protects `/admin` and all staff APIs. Use a strong value in production.
+- `ADMIN_PASSCODE` protects staff API access. Use a strong value in production.
 - Admin cookies are `httpOnly`, `sameSite=strict` and `secure` in production.
 - Images are served from the public Supabase bucket; `next.config.ts` allows `*.supabase.co` for `next/image`.
