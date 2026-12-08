@@ -1,6 +1,7 @@
 import { analyzeItemImage } from "@/lib/agents/vision-agent";
 import { readImageField, readImageForm } from "@/lib/image-check";
-import { jsonError } from "@/lib/api";
+import { clientKey, jsonError } from "@/lib/api";
+import { rateLimit } from "@/lib/auth/admin";
 
 // Calls Gemini; allow time on serverless hosts.
 export const maxDuration = 60;
@@ -22,6 +23,10 @@ export async function POST(request: Request) {
   const { form } = parsedForm;
   const read = await readImageField(form);
   if (!read.ok) return jsonError(read.status, read.error);
+
+  if (!(await rateLimit(`vision:${clientKey(request)}`))) {
+    return jsonError(429, "Too many photo analysis requests. Wait a minute and try again.");
+  }
 
   const result = await analyzeItemImage({ bytes: read.image.bytes, mimeType: read.image.mime });
   if (!result.ok) return Response.json({ error: result.error.message, code: result.error.code }, { status: STATUS_BY_CODE[result.error.code] });
