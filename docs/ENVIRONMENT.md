@@ -10,8 +10,7 @@ Put values in `.env.local` (or `.env`) in the project root. Both are git-ignored
 | `GEMINI_API_KEY` | yes for AI | **no, server only** | https://aistudio.google.com/apikey → Create API key |
 | `GEMINI_MODEL` | no | no | Override the model id. Default is `DEFAULT_GEMINI_MODEL` in `src/lib/env.ts` |
 | `GEMINI_FALLBACK_MODEL` | no | no | Model tried when the primary returns 429/5xx (default in `src/lib/env.ts`) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for setup only | **no** | Google Cloud Console → Credentials → OAuth client (Web). Used once by `npm run auth:configure` to enable Google sign-in in Supabase; the app itself never reads them. Redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback` |
-| `SUPABASE_ACCESS_TOKEN` | for setup only | **no** | https://supabase.com/dashboard/account/tokens. Used by `npm run db:migrate` and `npm run auth:configure` |
+| `SUPABASE_ACCESS_TOKEN` | for setup only | **no** | https://supabase.com/dashboard/account/tokens. Used by `npm run db:migrate` |
 | `ADMIN_PASSCODE` | yes for admin | **no, server only** | Choose any value of at least 8 characters; staff log in with it at `/admin` |
 
 Rules followed in the code:
