@@ -14,15 +14,19 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
-async function openReport(t, type) {
+async function openMobilePage(t, path) {
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
   t.after(() => context.close());
   const page = await context.newPage();
   page.setDefaultTimeout(7000);
-  await page.goto("/report/" + type);
+  await page.goto(path);
   // The prerendered form is visible before its client-side handlers are attached.
   await page.waitForLoadState("networkidle");
   return page;
+}
+
+function openReport(t, type) {
+  return openMobilePage(t, "/report/" + type);
 }
 
 async function selectPhoto(page) {
@@ -133,4 +137,13 @@ test("guest report pages have no automated WCAG A or AA violations on mobile", a
       assert.deepEqual(violations, [], JSON.stringify(violations, null, 2));
     });
   }
+});
+
+test("the sample case shows a real ranked match and answer check without services", async (t) => {
+  const page = await openMobilePage(t, "/demo");
+  await page.getByRole("heading", { name: "Sample lost-item recovery" }).waitFor();
+  const score = await page.getByText(/Top candidate score/).textContent();
+  assert.match(score ?? "", /\b\d+\/100\b/);
+  assert.match(await page.getByText(/Answer check:/).textContent(), /Answer check: matched\./);
+  await page.getByRole("heading", { name: "Confirm the handover" }).waitFor();
 });
