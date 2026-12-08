@@ -20,7 +20,15 @@ async function openReport(t, type) {
   const page = await context.newPage();
   page.setDefaultTimeout(7000);
   await page.goto("/report/" + type);
+  // The prerendered form is visible before its client-side handlers are attached.
+  await page.waitForLoadState("networkidle");
   return page;
+}
+
+async function selectPhoto(page) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /Click to upload/ }).click();
+  await (await chooser).setFiles(photo);
 }
 
 async function assertFocused(page, element, selector) {
@@ -42,7 +50,7 @@ test("empty guest report focuses validation feedback and describes invalid field
 
 test("photo selection and removal keep the next keyboard action focused", async (t) => {
   const page = await openReport(t, "found");
-  await page.locator("input[type=file]").setInputFiles(photo);
+  await selectPhoto(page);
   const remove = page.getByRole("button", { name: "Remove item photo" });
   await assertFocused(page, remove, "button[aria-label='Remove item photo']");
   await remove.press("Enter");
@@ -65,7 +73,7 @@ test("photo suggestions preserve typed details and the guest confirmation receiv
   } }));
   await page.getByRole("textbox", { name: "Item name" }).fill("My campus backpack");
   await page.getByRole("textbox", { name: "Colour" }).fill("Blue");
-  await page.locator("input[type=file]").setInputFiles(photo);
+  await selectPhoto(page);
   await page.getByRole("button", { name: /Fill details from photo/ }).click();
   await page.getByText(/Suggested details from the photo/).waitFor();
   assert.equal(await page.locator("#itemName").inputValue(), "My campus backpack");
