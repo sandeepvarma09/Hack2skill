@@ -74,6 +74,35 @@ test("workflow transitions: legal and illegal", () => {
   for (const s of WORKFLOW_STATUSES) assert.ok(Array.isArray(TRANSITIONS[s]));
 });
 
+test("each workflow state has consistent verification, recovery and item statuses", () => {
+  const expected = {
+    potential_match: ["pending", "not_started", null],
+    verification_pending: ["in_progress", "not_started", "verifying"],
+    verification_passed: ["verified", "not_started", "verifying"],
+    manual_review: ["in_progress", "not_started", "verifying"],
+    recovery_in_progress: ["verified", "in_progress", "verifying"],
+    recovered: ["verified", "recovered", "recovered"],
+    rejected: ["rejected", "cancelled", null],
+  };
+
+  for (const status of WORKFLOW_STATUSES) {
+    const [verification, recovery, item] = expected[status];
+    assert.deepEqual(mirrorsFor(status), { verification_status: verification, recovery_status: recovery }, status);
+    assert.equal(itemStatusFor(status), item, status);
+  }
+});
+
+test("staff review can lead to recovery, while terminal matches stay closed", () => {
+  assertTransition("verification_pending", "manual_review");
+  assertTransition("manual_review", "verification_passed");
+  assertTransition("manual_review", "rejected");
+  for (const terminal of ["recovered", "rejected"]) {
+    for (const status of WORKFLOW_STATUSES) {
+      assert.equal(canTransition(terminal, status), false, `${terminal} → ${status}`);
+    }
+  }
+});
+
 test("mirrors and item status never downgrade", () => {
   assert.deepEqual(mirrorsFor("recovered"), { verification_status: "verified", recovery_status: "recovered" });
   assert.deepEqual(mirrorsFor("manual_review"), { verification_status: "in_progress", recovery_status: "not_started" });
