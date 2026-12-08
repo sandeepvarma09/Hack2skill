@@ -4,12 +4,13 @@ import type { AgentRunAgent, MatchView, Report } from "@/types";
 import type { ReportInput } from "@/lib/report-schema";
 import { getGeminiEnv } from "@/lib/env";
 import { createItem, type UploadedImage } from "@/lib/db/items";
-import { getMatchView, listMatchViewsForItem } from "@/lib/db/matches";
+import { getMatchView } from "@/lib/db/matches";
 import { recordEvent } from "@/lib/db/workflow";
 import { logAgentRun } from "@/lib/db/agent-runs";
 import type { StoredAnalysis } from "./schemas";
 import { runVisionForItem } from "./run-vision";
-import { findMatchesForItem } from "./detective-agent";
+import { findMatchesForItem, matchReport } from "./detective-agent";
+import { pendingVerificationViews } from "./workflow";
 import { generateQuestions, submitAnswers, type answersSchema } from "./verification-agent";
 import { adminDecision, handleVerificationResult, markRecovered, transition } from "./recovery-agent";
 
@@ -135,7 +136,7 @@ export async function runIntake(
     () => runVisionForItem(report.id, image),
   );
 
-  const run = await step(
+  const matched = await step(
     steps,
     {
       workflowId,
@@ -143,7 +144,7 @@ export async function runIntake(
       operation: "find_matches",
       itemId: report.id,
       input: { item_id: report.id, item_type: report.type, vision_available: analysis?.status === "completed" },
-      output: (r) => ({
+      output: ({ summary: r }) => ({
         candidates_checked: r.candidatesScored,
         matches_saved: r.matches.length,
         top_score: r.matches[0]?.matching_score ?? null,
@@ -151,12 +152,12 @@ export async function runIntake(
         scoring: "deterministic v1 (explanations may use Gemini)",
       }),
     },
-    () => findMatchesForItem(report.id),
+    () => matchReport({ ...report, aiAnalysis: analysis }),
   );
 
-  let verificationStarted = 0;
-  const strong = (run?.matches ?? []).filter((m) => m.matching_score >= VERIFICATION_TRIGGER_SCORE);
-  if (run && strong.length === 0) {
+  const run = matched?.summary;
+  const hasStrongMatch = run?.matches.some((match) => match.matching_score >= VERIFICATION_TRIGGER_SCORE);
+  if (run && !hasStrongMatch) {
     steps.push({ agent: "verification", status: "skipped", durationMs: 0, detail: "no match scored 50 or more" });
     await logAgentRun({
       workflowId,
@@ -168,17 +169,11 @@ export async function runIntake(
       output: { reason: "no match scored 50 or more" },
     });
   }
-  if (strong.length > 0) {
-    // One query for all match rows of this report, then verify strong matches in parallel.
-    const views = await listMatchViewsForItem(report.id);
-    const started = await Promise.all(
-      strong.map((m) => {
-        const view = views.find((v) => v.match.lostReportId === m.lost_item_id && v.match.foundReportId === m.found_item_id);
-        return view && view.match.workflowStatus === "potential_match" ? startVerification(view, workflowId, steps) : null;
-      }),
-    );
-    verificationStarted = started.filter(Boolean).length;
-  }
+  const pending = matched
+    ? pendingVerificationViews(matched.savedMatches, matched.reports, VERIFICATION_TRIGGER_SCORE)
+    : [];
+  const startedVerifications = await Promise.all(pending.map((view) => startVerification(view, workflowId, steps)));
+  const verificationStarted = startedVerifications.filter(Boolean).length;
 
   await logAgentRun({
     workflowId,
