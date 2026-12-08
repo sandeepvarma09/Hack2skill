@@ -7,6 +7,7 @@ import {
   checkAnswer,
   checkAttemptAllowed,
   leaksPublicInfo,
+  levenshtein,
   normalizeAnswer,
 } from "../src/lib/verification/answers.ts";
 import { TRANSITIONS, WORKFLOW_STATUSES, assertTransition, canTransition, earlierItemStatuses, itemStatusFor, mirrorsFor, pendingVerificationViews, shouldUpdateItem } from "../src/lib/agents/workflow.ts";
@@ -172,4 +173,13 @@ test("intake only starts verification for saved strong matches still pending", (
   ];
   assert.deepEqual(pendingVerificationViews(matches, reports, 50), [{ match: candidate, lost, found }]);
   assert.deepEqual(pendingVerificationViews([], reports, 50), []);
+});
+
+test("edit distance handles asymmetric inputs and empty answers", () => {
+  assert.equal(levenshtein("kitten", "sitting"), 3);
+  assert.equal(levenshtein("sitting", "kitten"), 3);
+  assert.equal(levenshtein("", "sticker"), 7);
+  assert.equal(levenshtein("a", "zaaaa"), 4);
+  assert.equal(checkAnswer("abcxefghij", "abcdefghij"), "match");
+  assert.equal(checkAnswer("abc", "abcdefghij"), "no");
 });
