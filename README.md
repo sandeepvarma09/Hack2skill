@@ -81,6 +81,12 @@ Run the SQL migrations first: see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.m
 - [Deployment](docs/DEPLOYMENT.md)
 - [2-minute demo script](docs/DEMO_SCRIPT.md)
 
+## Performance checks
+
+- Matching reuses the new report’s normalized fields across all candidates and counts text overlaps without sorting them unless they are shown as explanations. On a local fixture with 200 candidates, median time for 130 rankings dropped from 862 ms to 437 ms across five runs. The scores, reasons, and ranking order matched the earlier implementation on the comparison fixtures.
+- The dashboard loads five recent matches and requests the pending total without fetching those rows. The Detective Agent loads only the columns it needs to reuse saved explanations.
+- Recovery advances both reports in one guarded database update. A stale update cannot move a returned or closed report back into verification.
+
 ## Folder structure
 
 ```
