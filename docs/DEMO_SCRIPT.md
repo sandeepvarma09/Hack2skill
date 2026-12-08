@@ -1,9 +1,8 @@
 # 2-minute demo script
 
-**Before judging:** follow [the local setup guide](RUNNING_LOCALLY.md) to configure the services, apply the migrations, and start the app. Prepare demo photos and run `npm run seed:demo` once. Open three tabs:
+**Before judging:** follow [the local setup guide](RUNNING_LOCALLY.md) to configure the services, apply the migrations, and start the app. Prepare demo photos and run `npm run seed:demo` once. Open two tabs:
 1. http://localhost:3000/report/found (open the public report form)
 2. http://localhost:3000/matches
-3. http://localhost:3000/admin (already logged in with `ADMIN_PASSCODE`)
 
 Keep the lost bag's claim code from `.demo-claim.local` ready to paste. For a live run, keep the found-bag photo (from `test-images`) ready to upload.
 
@@ -16,7 +15,7 @@ Keep the lost bag's claim code from `.demo-claim.local` ready to paste. For a li
 | 1:00 | Tab 2: **AI matches**. Open the bag ↔ bag card | "The Detective Agent's score is deterministic: attribute-based visual compatibility 35, description 25, category 15, location 15, time 10. Missing data is skipped, not penalised. Gemini only writes the explanation." Point at the breakdown bars, the reasons and the "Not verified" notice. |
 | 1:20 | On the match page, paste the claim code → **Unlock verification** | "Only the person who reported the loss has this code. The questions come from private details the finder never sees, and the answers stay on the server." |
 | 1:30 | Answer, for example "blue Spider-Man sticker" and "library card, Ananya", then **Submit answers** | "Checked on the server with fuzzy matching, 3 attempts, lockout. Passed, so the Recovery Agent moved it to recovery in progress." |
-| 1:45 | Tab 3: **Admin** → **Mark as returned** | "Staff confirm the physical handover. Both items become recovered, competing matches close, every step is logged, and in-app notifications are recorded." Show the **Recovery activity** and **Agent activity** sections. |
+| 1:45 | Tab 2: **Recovery progress** | Show the case awaiting handover. The configured end-to-end test confirms return through the protected staff API, checks that both items become recovered, and verifies the audit events. |
 | 1:55 | Close | "Four real agents, one orchestrator, no fake AI output, and privacy by design with RLS on every table." |
 
 ## Fallback plan (Gemini or network down)
@@ -28,6 +27,6 @@ Keep the lost bag's claim code from `.demo-claim.local` ready to paste. For a li
 
 ## Known limitations (say them if asked)
 
-- Reports can be reopened using the report link. Ownership verification uses a private claim code, and staff access uses the configured admin passcode.
+- Reports can be reopened using the report link. Ownership verification uses a private claim code, and staff-only API operations use the configured admin passcode.
 - Notifications are in-app records only (no email/SMS provider).
 - Visual matching compares AI-extracted attributes, not image embeddings.
