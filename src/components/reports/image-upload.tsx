@@ -9,13 +9,18 @@ export function ImageUpload({
   file,
   onChange,
   error,
+  disabled = false,
 }: {
   file: File | null;
   onChange: (file: File | null, error: string | null) => void;
   error?: string;
+  disabled?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
+  const uploadButtonRef = useRef<HTMLButtonElement>(null);
+  const removeButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -26,19 +31,28 @@ export function ImageUpload({
     };
   }, [previewUrl]);
 
+  useEffect(() => {
+    if (restoreFocus.current) {
+      restoreFocus.current = false;
+      (previewUrl ? removeButtonRef.current : uploadButtonRef.current)?.focus();
+    }
+  }, [previewUrl]);
+
   function pick(next: File | undefined) {
-    if (!next) return;
+    if (!next || disabled) return;
     const problem = validateImage(next);
     if (problem) {
       onChange(null, problem);
       setPreviewUrl(null);
       return;
     }
+    restoreFocus.current = true;
     setPreviewUrl(URL.createObjectURL(next));
     onChange(next, null);
   }
 
   function clear() {
+    restoreFocus.current = true;
     setPreviewUrl(null);
     onChange(null, null);
     if (inputRef.current) inputRef.current.value = "";
@@ -56,7 +70,10 @@ export function ImageUpload({
               {file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB
             </span>
             <button
+              ref={removeButtonRef}
               type="button"
+              disabled={disabled}
+              aria-label="Remove item photo"
               onClick={clear}
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium text-rose-600 hover:bg-rose-50"
             >
@@ -66,12 +83,15 @@ export function ImageUpload({
         </div>
       ) : (
         <button
+          ref={uploadButtonRef}
           type="button"
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           onClick={() => inputRef.current?.click()}
           onDragOver={(e) => {
             e.preventDefault();
-            setDragging(true);
+            if (!disabled) setDragging(true);
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => {
@@ -96,6 +116,7 @@ export function ImageUpload({
         ref={inputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp"
+        disabled={disabled}
         hidden
         onChange={(e) => {
           const selected = e.currentTarget.files?.[0];
