@@ -44,50 +44,32 @@ body {
   }
 }
 
-#main > section:first-child {
-  background: var(--color-ink-50);
+.report-layout {
+  max-width: 70rem;
 }
 
 @media (width >= 64rem) {
-  /* Put the landing workflow beside the introduction on desktop. */
-  #main > section:first-child > div:has(> ol) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    column-gap: clamp(2rem, 5vw, 5rem);
-  }
-
-  #main > section:first-child > div:has(> ol) > :not(ol) {
-    grid-column: 1;
-  }
-
-  #main > section:first-child > div:has(> ol) > p:first-child {
-    justify-self: start;
-  }
-
-  #main > section:first-child > div > ol {
-    grid-column: 2;
-    grid-row: 1 / span 4;
-    align-self: center;
-    margin-top: 0;
-  }
-
-  #main > section .lg\:grid-cols-4,
   #main .xl\:grid-cols-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Keep report details and the photo panel in keyboard order. */
-  #main form.lg\:grid-cols-5 {
-    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  .report-layout {
+    grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 1fr);
     align-items: start;
   }
 
-  #main form.lg\:grid-cols-5 > * {
-    grid-column: auto;
+  .report-layout > * {
     min-width: 0;
   }
 
   #main > .md\:grid-cols-2 {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  }
+}
+
+@media (width >= 80rem) and (height >= 52rem) {
+  .report-photo-panel {
+    position: sticky;
+    inset-block-start: 2rem;
   }
 }
