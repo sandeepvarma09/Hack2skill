@@ -139,6 +139,29 @@ test("deterministic: identical output on repeat and argument order", () => {
   assert.deepEqual(scorePair(lostBag, foundBag), scorePair(foundBag, lostBag));
 });
 
+test("time explanations distinguish earlier, simultaneous and later reports", () => {
+  const examples = [
+    ["2026-12-07T08:00:00Z", 1, "2 h before the reported loss"],
+    ["2026-12-07T07:59:00Z", 0.05, "2 h before the reported loss"],
+    ["2026-12-07T10:00:00Z", 1, "at the time of the reported loss"],
+    ["2026-12-07T13:00:00Z", 0.96, "3 h after the reported loss"],
+  ];
+  for (const [occurredAt, score, explanation] of examples) {
+    const result = scorePair(lostBag, { ...foundBag, occurredAt });
+    assert.equal(result.score_breakdown.time.score, score, occurredAt);
+    assert.equal(result.score_breakdown.time.detail, `found ${explanation}`, occurredAt);
+    assert.equal(result.matching_reasons.includes(`Found ${explanation}`), score >= 0.5, occurredAt);
+  }
+});
+
+test("ranking breaks ties consistently before applying the result limit", () => {
+  const first = { ...foundBag, id: "found-a" };
+  const second = { ...foundBag, id: "found-b" };
+  for (const candidates of [[second, first], [first, second]]) {
+    assert.deepEqual(rankCandidates(lostBag, candidates, 1).map((match) => match.found_item_id), ["found-a"]);
+  }
+});
+
 test("exclusions: self, same type, closed/recovered", () => {
   assert.equal(canCompare(lostBag, lostBag), false);
   assert.equal(canCompare(lostBag, { ...lostBag, id: "other-lost" }), false);
