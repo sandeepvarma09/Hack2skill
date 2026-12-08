@@ -81,3 +81,28 @@ test("photo suggestions preserve typed details and the guest confirmation receiv
   await assertFocused(page, page.getByRole("heading", { name: "Report saved" }), "h2[tabindex='-1']");
   assert.equal(await page.getByRole("link", { name: "View report and Agent activity" }).getAttribute("href"), "/reports/fixture-report");
 });
+
+test("the production report API validates input before accessing storage", async () => {
+  const endpoint = new URL("/api/reports", baseURL);
+  const incomplete = new FormData();
+  incomplete.set("type", "lost");
+  const invalidReport = await fetch(endpoint, { method: "POST", body: incomplete });
+  assert.equal(invalidReport.status, 400);
+  const validation = await invalidReport.json();
+  assert.equal(validation.error, "Invalid report");
+  assert.ok(validation.details.itemName.length > 0);
+
+  const report = new FormData();
+  for (const [name, value] of Object.entries({
+    type: "found",
+    itemName: "Blue backpack",
+    category: "bags",
+    description: "Blue backpack with front pocket",
+    colour: "Blue",
+    location: "Central library",
+    occurredAt: "2025-01-15T12:00:00Z",
+  })) report.set(name, value);
+  const missingPhoto = await fetch(endpoint, { method: "POST", body: report });
+  assert.equal(missingPhoto.status, 400);
+  assert.match((await missingPhoto.json()).error, /image|photo/i);
+});
