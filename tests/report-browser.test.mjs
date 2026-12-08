@@ -14,8 +14,8 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
-async function openMobilePage(t, path) {
-  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+async function openMobilePage(t, path, width = 390) {
+  const context = await browser.newContext({ baseURL, viewport: { width, height: 844 } });
   t.after(() => context.close());
   const page = await context.newPage();
   page.setDefaultTimeout(7000);
@@ -119,11 +119,13 @@ test("the production report API validates input before accessing storage", async
   assert.match((await missingPhoto.json()).error, /image|photo/i);
 });
 
-test("guest report pages have no automated WCAG A or AA violations on mobile", async (t) => {
+test("public pages pass automated WCAG A and AA checks at 320 pixels", async (t) => {
   const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
-  for (const type of ["lost", "found"]) {
-    await t.test(type + " report", async (formTest) => {
-      const page = await openReport(formTest, type);
+  for (const path of ["/", "/demo", "/dashboard", "/matches", "/report/lost", "/report/found"]) {
+    await t.test(path, async (pageTest) => {
+      const page = await openMobilePage(pageTest, path, 320);
+      const fitsViewport = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      assert.ok(fitsViewport, `Horizontal page overflow on ${path}`);
       await page.addScriptTag({ path: axePath });
       const violations = await page.evaluate(async () => {
         const result = await window.axe.run(document, {
