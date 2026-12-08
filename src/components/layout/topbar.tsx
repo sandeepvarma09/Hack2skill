@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, LogIn, LogOut, Menu, Search, ShieldCheck, User } from "lucide-react";
+import { ChevronDown, LogIn, LogOut, Menu, ShieldCheck, User } from "lucide-react";
 import type { User as AuthUser } from "@supabase/supabase-js";
 import { getAuthBrowserClient } from "@/lib/supabase/auth-browser";
 
@@ -62,21 +62,6 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       <button onClick={onMenu} className="rounded-md p-2 text-ink-600 hover:bg-ink-100 lg:hidden" aria-label="Open navigation">
         <Menu className="size-5" />
       </button>
-
-      <form action="/matches" className="relative hidden max-w-md flex-1 sm:block" role="search">
-        <label htmlFor="global-search" className="sr-only">
-          Search matches
-        </label>
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-500" />
-        <input
-          id="global-search"
-          type="search"
-          placeholder="Search reports, locations, items…"
-          disabled
-          title="Search is not available in this prototype"
-          className="h-9 w-full rounded-lg bg-ink-100/70 pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-500 outline-none disabled:cursor-not-allowed"
-        />
-      </form>
 
       <div className="ml-auto flex items-center gap-1">
         {!ready ? (
