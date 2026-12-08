@@ -25,6 +25,13 @@ type ReportResponse = {
 const inputClass =
   "block w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-ink-900 ring-1 ring-inset ring-ink-200 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500";
 
+function fieldAccessibility(name: keyof ReportInput, error?: string, hasHint = false) {
+  return {
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error || hasHint ? `${name}-message` : undefined,
+  };
+}
+
 function Field({
   label,
   name,
@@ -50,9 +57,9 @@ function Field({
       </label>
       {children}
       {error ? (
-        <p className="mt-1.5 text-xs text-rose-600">{error}</p>
+        <p id={`${name}-message`} className="mt-1.5 text-xs text-rose-600">{error}</p>
       ) : (
-        hint && <p className="mt-1.5 text-xs text-ink-500">{hint}</p>
+        hint && <p id={`${name}-message`} className="mt-1.5 text-xs text-ink-500">{hint}</p>
       )}
     </div>
   );
@@ -244,39 +251,47 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
   return (
     <form ref={formRef} onSubmit={handleSubmit} noValidate className="grid gap-6 lg:grid-cols-5">
       <Card className="space-y-6 p-5 sm:p-6 lg:col-span-3">
-        <div>
-          <span className="mb-1.5 block text-sm font-medium text-ink-800">Report type</span>
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-ink-100 p-1" role="radiogroup">
+        {!serverError && Object.values(errors).some(Boolean) && (
+          <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+            Check the highlighted report fields and photo before submitting.
+          </p>
+        )}
+        <fieldset disabled={submitting}>
+          <legend className="mb-1.5 text-sm font-medium text-ink-800">Report type</legend>
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-ink-100 p-1">
             {(["lost", "found"] as const).map((t) => {
               const Icon = t === "lost" ? PackageSearch : PackagePlus;
               const active = type === t;
               return (
-                <button
-                  key={t}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setType(t)}
-                  className={cn(
-                    "flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition",
+                <label key={t}>
+                  <input
+                    type="radio"
+                    name="type"
+                    value={t}
+                    checked={active}
+                    onChange={() => setType(t)}
+                    className="peer sr-only"
+                  />
+                  <span className={cn(
+                    "flex cursor-pointer items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition peer-focus-visible:outline-2 peer-focus-visible:outline-brand-500",
                     active ? "bg-white text-ink-950 shadow-sm" : "text-ink-500 hover:text-ink-800",
-                  )}
-                >
-                  <Icon className={cn("size-4", active && (t === "lost" ? "text-rose-500" : "text-brand-600"))} />
-                  I {t} something
-                </button>
+                  )}>
+                    <Icon aria-hidden="true" className={cn("size-4", active && (t === "lost" ? "text-rose-500" : "text-brand-600"))} />
+                    I {t} something
+                  </span>
+                </label>
               );
             })}
           </div>
-        </div>
+        </fieldset>
 
         <Field label="Item name" name="itemName" error={errors.itemName}>
-          <input id="itemName" name="itemName" className={inputClass} placeholder="e.g. Black HP laptop backpack" />
+          <input id="itemName" name="itemName" {...fieldAccessibility("itemName", errors.itemName)} className={inputClass} placeholder="e.g. Black HP laptop backpack" />
         </Field>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Category" name="category" error={errors.category}>
-            <select id="category" name="category" defaultValue="" className={inputClass}>
+            <select id="category" name="category" {...fieldAccessibility("category", errors.category)} defaultValue="" className={inputClass}>
               <option value="" disabled>
                 Select a category
               </option>
@@ -288,17 +303,17 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
             </select>
           </Field>
           <Field label="Colour" name="colour" error={errors.colour}>
-            <input id="colour" name="colour" className={inputClass} placeholder="e.g. Black" />
+            <input id="colour" name="colour" {...fieldAccessibility("colour", errors.colour)} className={inputClass} placeholder="e.g. Black" />
           </Field>
           <Field label="Brand" name="brand" optional error={errors.brand}>
-            <input id="brand" name="brand" className={inputClass} placeholder="e.g. HP" />
+            <input id="brand" name="brand" {...fieldAccessibility("brand", errors.brand)} className={inputClass} placeholder="e.g. HP" />
           </Field>
           <Field
             label={isLost ? "Date & time lost" : "Date & time found"}
             name="occurredAt"
             error={errors.occurredAt}
           >
-            <input id="occurredAt" name="occurredAt" type="datetime-local" className={inputClass} />
+            <input id="occurredAt" name="occurredAt" {...fieldAccessibility("occurredAt", errors.occurredAt)} type="datetime-local" className={inputClass} />
           </Field>
         </div>
 
@@ -307,7 +322,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
           name="location"
           error={errors.location}
         >
-          <input id="location" name="location" className={inputClass} placeholder="e.g. Central Library, 2nd floor" />
+          <input id="location" name="location" {...fieldAccessibility("location", errors.location)} className={inputClass} placeholder="e.g. Central Library, 2nd floor" />
         </Field>
 
         <Field
@@ -316,7 +331,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
           error={errors.description}
           hint="Visible features help matching: stickers, scratches, keychains, contents."
         >
-          <textarea id="description" name="description" rows={4} className={inputClass} />
+          <textarea id="description" name="description" {...fieldAccessibility("description", errors.description, true)} rows={4} className={inputClass} />
         </Field>
 
         {isLost && (
@@ -330,6 +345,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
               <textarea
                 id="privateDetails"
                 name="privateDetails"
+                {...fieldAccessibility("privateDetails", errors.privateDetails)}
                 rows={3}
                 className={cn(inputClass, "bg-ink-900 text-white ring-ink-700 placeholder:text-ink-500")}
                 placeholder="e.g. Lock-screen photo is a beach; inner pocket has a library card ending 4521"
