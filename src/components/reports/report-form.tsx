@@ -256,8 +256,8 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
   const isLost = type === "lost";
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} noValidate className="grid gap-6 lg:grid-cols-5">
-      <Card className="space-y-6 p-5 sm:p-6 lg:col-span-3">
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="report-layout grid gap-6">
+      <Card className="space-y-6 p-5 sm:p-6">
         {!serverError && Object.values(errors).some(Boolean) && (
           <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
             Check the highlighted report fields and photo before submitting.
@@ -366,7 +366,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
         )}
       </Card>
 
-      <div className="space-y-6 lg:col-span-2">
+      <div className="report-photo-panel space-y-4">
         <Card className="p-5 sm:p-6">
           <h2 className="mb-1 text-sm font-semibold text-ink-900">Item photo</h2>
           <p className="mb-4 text-xs text-ink-500">
@@ -407,7 +407,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
           )}
         </Button>
         <p className="text-center text-xs text-ink-500">
-          Your photo is stored securely. Private details are never shown to other users.{" "}
+          Your photo appears on the public report.{" "}
           <Link href="/dashboard" className="underline">
             Back to dashboard
           </Link>
