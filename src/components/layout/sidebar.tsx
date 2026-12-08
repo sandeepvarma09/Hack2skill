@@ -46,6 +46,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         )}
       />
       <aside
+        id="app-sidebar"
         className={cn(
           "fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-ink-950 text-ink-300 transition-transform duration-200",
           "lg:visible lg:translate-x-0",
