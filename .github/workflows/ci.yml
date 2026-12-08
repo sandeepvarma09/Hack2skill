@@ -30,3 +30,24 @@ jobs:
       # No secrets are needed: the build falls back to "not configured" states.
       - name: Production build
         run: npm run build
+      - name: Install Chromium for browser tests
+        run: |
+          browser_tools="$RUNNER_TEMP/hack2skill-browser"
+          npm install --prefix "$browser_tools" --no-package-lock --ignore-scripts playwright@1.58.2
+          "$browser_tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Guest report browser tests
+        env:
+          NODE_PATH: ${{ runner.temp }}/hack2skill-browser/node_modules
+        run: |
+          npm start -- --hostname 127.0.0.1 --port 3100 > "$RUNNER_TEMP/hack2skill-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:3100/report/lost; then
+              node --test tests/report-browser.test.mjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/hack2skill-server.log"
+          exit 1
