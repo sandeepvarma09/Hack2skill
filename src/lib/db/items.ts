@@ -247,11 +247,6 @@ export async function getPrivateRecord(itemId: string): Promise<PrivateRecord | 
   };
 }
 
-export async function setItemStatus(id: string, status: ReportStatus): Promise<void> {
-  const { error } = await getServiceClient().from("items").update({ status }).eq("id", id);
-  if (error) throw dbFail("Could not update item status", error);
-}
-
 /** Advance only from allowed current states so a stale match cannot reopen a report. */
 export async function advanceItemStatuses(ids: string[], status: ReportStatus): Promise<void> {
   const allowed = earlierItemStatuses(status);
