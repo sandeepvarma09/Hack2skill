@@ -56,6 +56,8 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         <div className="flex h-16 items-center justify-between px-5">
           <Logo inverted />
           <button
+            id="app-nav-close"
+            type="button"
             onClick={onClose}
             className="rounded-md p-1.5 text-ink-400 hover:bg-white/10 hover:text-white lg:hidden"
             aria-label="Close navigation"
