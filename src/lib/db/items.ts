@@ -5,6 +5,7 @@ import { IMAGE_BUCKET, getServiceClient } from "@/lib/supabase/server";
 import { PUBLIC_ITEM_COLUMNS } from "./columns";
 import { generateClaimCode, hashClaimCode } from "@/lib/auth/claim";
 import { parseStoredAnalysis, type StoredAnalysis } from "@/lib/agents/schemas";
+import { earlierItemStatuses } from "@/lib/agents/workflow";
 
 /**
  * Data layer for items. Server-only: uses the service-role client.
@@ -249,4 +250,15 @@ export async function getPrivateRecord(itemId: string): Promise<PrivateRecord | 
 export async function setItemStatus(id: string, status: ReportStatus): Promise<void> {
   const { error } = await getServiceClient().from("items").update({ status }).eq("id", id);
   if (error) throw dbFail("Could not update item status", error);
+}
+
+/** Advance only from allowed current states so a stale match cannot reopen a report. */
+export async function advanceItemStatuses(ids: string[], status: ReportStatus): Promise<void> {
+  const allowed = earlierItemStatuses(status);
+  if (!ids.length || !allowed.length) return;
+  const { error } = await getServiceClient().from("items")
+    .update({ status })
+    .in("id", ids)
+    .in("status", allowed);
+  if (error) throw dbFail("Could not advance item statuses", error);
 }
