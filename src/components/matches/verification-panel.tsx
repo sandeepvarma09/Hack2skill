@@ -138,7 +138,7 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
               {loading && <Loader2 className="size-4 animate-spin" />} Unlock verification
             </Button>
             <p className="text-xs text-ink-500">
-              You got this code when you reported the item as lost. Prototype stand-in for user accounts.
+              Use the private claim code shown when you submitted the lost report. It unlocks ownership verification for this match.
             </p>
           </form>
         ) : state.status === "verification_pending" && state.questions.length > 0 ? (
