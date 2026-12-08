@@ -15,7 +15,7 @@ Campus lost-and-found records are often scattered across desks and chats. A desc
 | Capture lost and found reports | Submit a photo and item details without an account. Save the report link for later. A lost report also issues a private claim code. | [Report API](src/app/api/reports/route.ts) · [Report form](src/components/reports/report-form.tsx) |
 | Identify likely matches | Open AI matches to inspect the ranked candidates, score breakdown and available signals. A dissimilar item should rank below a near match or be excluded. | [Detective Agent](src/lib/agents/detective-agent.ts) · [Scoring tests](tests/scoring.test.mjs) |
 | Verify ownership privately | Use the lost report’s claim code to open the questions. A wrong answer starts a cooldown, while a correct answer can advance the case. Incomplete evidence can go to staff review. | [Verification Agent](src/lib/agents/verification-agent.ts) · [Verification tests](tests/verification.test.mjs) |
-| Coordinate and confirm return | A staff member reviews the case or marks the item returned after handover. The recovery timeline shows the status changes. | [Recovery Agent](src/lib/agents/recovery-agent.ts) · [Workflow rules](src/lib/agents/workflow.ts) |
+| Coordinate and confirm return | The recovery timeline shows status changes. The configured end-to-end script checks staff review and confirms return through the protected staff API. | [Recovery Agent](src/lib/agents/recovery-agent.ts) · [Workflow rules](src/lib/agents/workflow.ts) |
 | Explain how agents contributed | Inspect the Agent activity and AI analysis panels for the model or fallback used and the recorded outcome. Private answers and claim codes stay out of agent logs. | [Orchestrator](src/lib/agents/orchestrator.ts) · [Log sanitiser](src/lib/agents/sanitize.ts) |
 
 For a manual walkthrough, follow the [two-minute demo](docs/DEMO_SCRIPT.md). For an automated live run, follow [local setup](docs/RUNNING_LOCALLY.md), then run `npm run test:e2e` with the configured test services and photos. The [end-to-end script](scripts/e2e.mjs) checks report creation, ranking, attempt cooldown, staff review, return, and data access boundaries. Run `npm run test:unit` without service credentials to verify scoring, workflow, answer checks, and log redaction.
@@ -85,7 +85,7 @@ src/
   app/
     page.tsx                         landing page
     (app)/                           pages inside the sidebar shell
-      dashboard/ report/lost/ report/found/ reports/[id]/ matches/ matches/[id]/ admin/
+      dashboard/ report/lost/ report/found/ reports/[id]/ matches/ matches/[id]/
       layout.tsx loading.tsx error.tsx
     api/
       reports/ (+ [id], [id]/status, [id]/analyze, [id]/match, [id]/matches, [id]/agent-activity)
@@ -106,7 +106,7 @@ src/
 
 ## Known limitations (honest)
 
-- Public reporting is account-free. Save the report link for later. Ownership verification uses a private **claim code** displayed once when the lost report is created. Staff actions require **ADMIN_PASSCODE**.
+- Public reporting is account-free. Save the report link for later. Ownership verification uses a private **claim code** displayed once when the lost report is created. Staff-only API operations require **ADMIN_PASSCODE**.
 - Notifications are stored in-app only (`notifications` table); no email/SMS provider is configured.
 - "Visual" matching is **attribute-based visual compatibility** from the Vision Agent's extracted attributes, not image embeddings.
 - Gemini availability affects the Vision step; when it fails, the report is still saved, the failure is shown, and fields can be entered manually.
