@@ -1,7 +1,7 @@
 # 2-minute demo script
 
 **Before judging:** follow [the local setup guide](RUNNING_LOCALLY.md) to configure the services, apply the migrations, and start the app. Prepare demo photos and run `npm run seed:demo` once. Open three tabs:
-1. http://localhost:3000/report/found (sign in with Google before submitting)
+1. http://localhost:3000/report/found (leave Google signed out to demonstrate guest reporting)
 2. http://localhost:3000/matches
 3. http://localhost:3000/admin (already logged in with `ADMIN_PASSCODE`)
 
@@ -28,6 +28,6 @@ Keep the lost bag's claim code from `.demo-claim.local` ready to paste. For a li
 
 ## Known limitations (say them if asked)
 
-- Google sign-in links reports to the reporter’s profile. Ownership verification uses a claim code, and staff access uses the configured admin passcode.
+- Guest reports can be reopened using the report link. Optional Google sign-in links new reports to the reporter’s profile. Ownership verification uses a claim code, and staff access uses the configured admin passcode.
 - Notifications are in-app records only (no email/SMS provider).
 - Visual matching compares AI-extracted attributes, not image embeddings.
