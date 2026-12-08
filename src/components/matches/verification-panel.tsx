@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, KeyRound, Loader2, Lock, ShieldQuestion } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -51,6 +51,16 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
   const [result, setResult] = useState<{ result: string; message: string } | null>(null);
   // Computed when data loads (not during render) to keep rendering pure.
   const [locked, setLocked] = useState(false);
+  const unlockedContent = useRef<HTMLElement>(null);
+  const unlocked = state !== null;
+
+  useEffect(() => {
+    if (unlocked) unlockedContent.current?.focus();
+  }, [unlocked]);
+
+  function registerUnlockedContent(node: HTMLElement | null) {
+    unlockedContent.current = node;
+  }
 
   async function refreshVerification(code: string) {
     const headers = { "x-claim-code": code };
@@ -160,7 +170,7 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
             </p>
           </form>
         ) : state.status === "verification_pending" && state.questions.length > 0 ? (
-          <form onSubmit={submit} aria-busy={loading} className="space-y-4">
+          <form ref={registerUnlockedContent} tabIndex={-1} aria-label="Ownership questions" onSubmit={submit} aria-busy={loading} className="space-y-4">
             {state.questions.map((q, i) => (
               <div key={q.id}>
                 <label htmlFor={`a-${q.id}`} className="mb-1.5 flex items-start gap-2 text-sm font-medium text-ink-800">
@@ -191,7 +201,7 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
             </Button>
           </form>
         ) : (
-          <p className="rounded-lg bg-ink-50 p-3 text-sm text-ink-700">
+          <p ref={registerUnlockedContent} tabIndex={-1} className="rounded-lg bg-ink-50 p-3 text-sm text-ink-700">
             Current status: <strong>{pretty(state.status)}</strong>. No questions to answer right now.
           </p>
         )}
