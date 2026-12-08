@@ -1,7 +1,7 @@
 import { ApiError } from "@google/genai";
 
-/** For generateContent, 404 can mean the selected model is unavailable to the project. */
-const MODEL_FALLBACK_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
+/** Retry on rate limits and temporary service failures. */
+const TRANSIENT = new Set([429, 500, 502, 503, 504]);
 
 export class GeminiTimeoutError extends Error {
   constructor(model: string, ms: number) {
@@ -10,13 +10,13 @@ export class GeminiTimeoutError extends Error {
   }
 }
 
-function canUseFallback(err: unknown): boolean {
-  return (err instanceof ApiError && MODEL_FALLBACK_STATUSES.has(err.status)) || err instanceof GeminiTimeoutError;
+function isTransient(err: unknown): boolean {
+  return (err instanceof ApiError && TRANSIENT.has(err.status)) || err instanceof GeminiTimeoutError;
 }
 
 /**
  * Runs a Gemini call on the primary model, then once on the fallback model if
- * the primary is unavailable, overloaded or too slow. Each attempt has its own time limit.
+ * the primary is overloaded or too slow. Each attempt has its own time limit.
  * Returns the model that actually answered so logs and UI show the truth.
  */
 export async function withModelFallback<T>(
@@ -35,7 +35,7 @@ export async function withModelFallback<T>(
       return { value: await call(model, controller.signal), model };
     } catch (err) {
       lastError = controller.signal.aborted ? new GeminiTimeoutError(model, ms) : err;
-      if (!canUseFallback(lastError)) throw lastError;
+      if (!isTransient(lastError)) throw lastError;
     } finally {
       clearTimeout(timer);
     }
