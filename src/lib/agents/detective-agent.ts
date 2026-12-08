@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import type { Report } from "@/types";
+import type { Match, Report } from "@/types";
 import { getGeminiEnv } from "@/lib/env";
 import { withModelFallback } from "./gemini-call";
 import { DbError, getItem, listItems, markItemsMatched } from "@/lib/db/items";
@@ -89,7 +89,18 @@ export interface DetectiveRun {
 export async function findMatchesForItem(itemId: string): Promise<DetectiveRun> {
   const item = await getItem(itemId);
   if (!item) throw new DbError("Report not found", 404);
+  return (await matchReport(item)).summary;
+}
 
+interface ReportMatchingResult {
+  summary: DetectiveRun;
+  savedMatches: Match[];
+  reports: ReadonlyMap<string, Report>;
+}
+
+/** Score an already loaded report and retain the records needed by the next workflow step. */
+export async function matchReport(item: Report): Promise<ReportMatchingResult> {
+  const itemId = item.id;
   const opposite = item.type === "lost" ? "found" : "lost";
   // Pre-filter in SQL: opposite type, still active, reported within the candidate
   // window. Scoring stays deterministic over the rows returned. Existing matches
@@ -126,11 +137,16 @@ export async function findMatchesForItem(itemId: string): Promise<DetectiveRun> 
     );
   }
 
-  await upsertMatches(toSave);
+  const savedMatches = await upsertMatches(toSave);
   // Only medium/high-confidence pairs move items from "open" to "matched".
   const strong = ranked.filter((r) => r.confidence_label !== "low");
   if (strong.length > 0) {
     await markItemsMatched([itemId, ...strong.map((r) => (item.type === "lost" ? r.found_item_id : r.lost_item_id))]);
   }
-  return { itemId, candidatesScored: candidates.length, matches: ranked };
+  byId.set(itemId, item);
+  return {
+    summary: { itemId, candidatesScored: candidates.length, matches: ranked },
+    savedMatches,
+    reports: byId,
+  };
 }
