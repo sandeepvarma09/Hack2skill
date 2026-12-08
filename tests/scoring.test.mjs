@@ -174,3 +174,13 @@ test("visual signal is never called image similarity", () => {
   const r = scorePair(lostBag, foundBag);
   assert.ok(!JSON.stringify(r).toLowerCase().includes("image similarity"));
 });
+
+test("manual report details rank a similar item without photo analysis", () => {
+  const manualLost = { ...lostBag, vision: null };
+  const manualFound = { ...foundBag, vision: null };
+  const manualUnrelated = { ...foundBottle, vision: null };
+  const ranked = rankCandidates(manualLost, [manualUnrelated, manualFound]);
+  assert.equal(ranked[0]?.found_item_id, manualFound.id);
+  assert.ok(ranked[0].matching_score >= 50, "the manual pair should reach ownership verification");
+  assert.ok(scorePair(manualLost, manualUnrelated).matching_score < MIN_MATCH_SCORE);
+});
