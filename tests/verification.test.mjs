@@ -93,6 +93,17 @@ test("public column lists never include secret columns", () => {
 
 import { sanitize } from "../src/lib/agents/sanitize.ts";
 
+test("agent logs omit sensitive fields with different naming conventions", () => {
+  assert.deepEqual(
+    sanitize({
+      owner_notes: "private note",
+      dataBase64: "image data",
+      nested: { "Image-Bytes": [1, 2, 3], "Expected_Answer": "private answer", status: "completed" },
+    }),
+    { nested: { status: "completed" } },
+  );
+});
+
 test("agent log sanitiser strips secrets at any depth", () => {
   const out = sanitize({
     item_id: "x",
