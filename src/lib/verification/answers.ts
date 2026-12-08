@@ -33,28 +33,38 @@ export function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
   if (!b.length) return a.length;
-  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const curr = [i];
-    for (let j = 1; j <= b.length; j++) {
-      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  const [longer, shorter] = a.length >= b.length ? [a, b] : [b, a];
+  const row = new Uint32Array(shorter.length + 1);
+  for (let j = 1; j < row.length; j++) row[j] = j;
+
+  for (let i = 1; i <= longer.length; i++) {
+    let diagonal = row[0];
+    row[0] = i;
+    for (let j = 1; j < row.length; j++) {
+      const above = row[j];
+      const cost = longer[i - 1] === shorter[j - 1] ? 0 : 1;
+      row[j] = Math.min(above + 1, row[j - 1] + 1, diagonal + cost);
+      diagonal = above;
     }
-    prev = curr;
   }
-  return prev[b.length];
+  return row[shorter.length];
 }
 
-function similarity(a: string, b: string): number {
+function similarEnough(a: string, b: string, minimum: number): boolean {
   const max = Math.max(a.length, b.length);
-  return max === 0 ? 1 : 1 - levenshtein(a, b) / max;
+  if (max === 0) return true;
+  // A difference in length requires at least this many edits.
+  if (1 - Math.abs(a.length - b.length) / max < minimum) return false;
+  return 1 - levenshtein(a, b) / max >= minimum;
 }
 
 /** Share of the expected answer's key words present in the given answer (with typo tolerance). */
 function recall(given: Set<string>, expected: Set<string>): number {
   if (expected.size === 0) return 0;
+  const fuzzyCandidates = [...given].filter((token) => token.length > 3);
   let hit = 0;
   for (const e of expected) {
-    if (given.has(e) || [...given].some((g) => g.length > 3 && similarity(g, e) >= 0.8)) hit++;
+    if (given.has(e) || fuzzyCandidates.some((g) => similarEnough(g, e, 0.8))) hit++;
   }
   return hit / expected.size;
 }
@@ -68,10 +78,10 @@ export function checkAnswer(given: string, expected: string, variants: string[] 
   for (const candidate of [expected, ...variants]) {
     const c = normalizeAnswer(candidate);
     if (!c) continue;
-    if (g === c || similarity(g, c) >= 0.85) return "match";
+    if (g === c || similarEnough(g, c, 0.85)) return "match";
     // Same key words written without spaces or with a small typo ("spidermn" vs "spider man").
     const candidateTokens = answerTokens(candidate);
-    if (givenKeywords && similarity(givenKeywords, [...candidateTokens].join("")) >= 0.85) return "match";
+    if (givenKeywords && similarEnough(givenKeywords, [...candidateTokens].join(""), 0.85)) return "match";
     best = Math.max(best, recall(givenTokens, candidateTokens));
   }
   if (best >= 0.75) return "match";
