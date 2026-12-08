@@ -169,15 +169,24 @@ test("mobile navigation opens and closes with a keyboard and restores focus", as
   await assertFocused(page, open, "#app-nav-toggle");
 });
 
-test("the Vision Agent handles a valid photo when no provider is configured", async () => {
-  const form = new FormData();
-  form.set("image", new Blob([photo.buffer], { type: photo.mimeType }), photo.name);
-  const response = await fetch(new URL("/api/vision/analyze", baseURL), { method: "POST", body: form });
-  assert.equal(response.status, 503);
-  const result = await response.json();
-  assert.equal(result.code, "not_configured");
-  assert.equal(typeof result.error, "string");
-  assert.equal(Object.hasOwn(result, "data"), false);
+test("the Vision Agent handles missing configuration and enforces its request budget", async () => {
+  const endpoint = new URL("/api/vision/analyze", baseURL);
+  async function submitPhoto() {
+    const form = new FormData();
+    form.set("image", new Blob([photo.buffer], { type: photo.mimeType }), photo.name);
+    return fetch(endpoint, { method: "POST", body: form });
+  }
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const response = await submitPhoto();
+    assert.equal(response.status, 503);
+    const result = await response.json();
+    assert.equal(result.code, "not_configured");
+    assert.equal(typeof result.error, "string");
+    assert.equal(Object.hasOwn(result, "data"), false);
+  }
+  const limited = await submitPhoto();
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("cache-control"), "no-store");
 });
 
 test("the Vision Agent returns a validation error for an empty photo upload", async () => {
