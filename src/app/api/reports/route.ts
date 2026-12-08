@@ -3,9 +3,9 @@ import { REPORT_STATUSES } from "@/types";
 import { reportSchema } from "@/lib/report-schema";
 import { listItems } from "@/lib/db/items";
 import { readImageField } from "@/lib/image-check";
-import { handleRouteError, jsonError } from "@/lib/api";
+import { clientKey, handleRouteError, jsonError } from "@/lib/api";
 import { runIntake } from "@/lib/agents/orchestrator";
-import { isAdmin } from "@/lib/auth/admin";
+import { isAdmin, rateLimit } from "@/lib/auth/admin";
 import { getSessionUser } from "@/lib/auth/session";
 
 // Vision + Detective + Verification can take several Gemini calls.
@@ -48,18 +48,18 @@ export async function POST(request: Request) {
   const read = await readImageField(form);
   if (!read.ok) return jsonError(read.status, read.error);
 
-  // Reporting requires Google sign-in; staff (admin session) may report on someone's behalf.
-  const [user, admin] = await Promise.all([getSessionUser(), isAdmin()]);
-  if (!user && !admin) return jsonError(401, "Sign in with Google to submit a report");
-
-  // Seeding demo records is admin-only (used by scripts/seed-demo.mjs).
   const demoKey = form.get("demoKey");
-  const options: { demoKey?: string; userId?: string | null } = { userId: user?.id ?? null };
+  const options: { demoKey?: string; userId?: string | null } = {};
   if (typeof demoKey === "string" && demoKey) {
-    if (!admin) return jsonError(401, "Admin login required to create demo records");
+    if (!(await isAdmin())) return jsonError(401, "Admin login required to create demo records");
     if (!/^demo-[a-z0-9-]{1,40}$/.test(demoKey)) return jsonError(400, "Invalid demo key");
     options.demoKey = demoKey;
+  } else if (!(await rateLimit(`report:${clientKey(request)}`))) {
+    return jsonError(429, "Too many reports from this connection. Wait a minute and try again.");
   }
+
+  // Sign-in is optional. Keep a profile link when a reporter already has a session.
+  options.userId = (await getSessionUser())?.id ?? null;
 
   try {
     // Orchestrator: save -> Vision -> Detective -> Verification. Agent failures are reported, not fatal.
