@@ -85,12 +85,14 @@ Run the SQL migrations first: see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.m
 
 - Matching reuses the new report’s normalized fields across all candidates and counts text overlaps without sorting them unless they are shown as explanations. On a local fixture with 200 candidates, median time for 130 rankings dropped from 862 ms to 437 ms across five runs. The scores, reasons, and ranking order matched the earlier implementation on the comparison fixtures.
 - The dashboard loads five recent matches and requests the pending total without fetching those rows. The Detective Agent loads only the columns it needs to reuse saved explanations.
+- Intake reuses the submitted report and the match rows returned by the upsert. A strong match can reach verification without three follow-up reads. The [candidate index](supabase/migrations/006_active_match_candidates.sql) supports the active-report date filter.
+- Answer verification uses one edit-distance buffer and skips comparisons that cannot reach the required similarity.
 - Recovery advances both reports in one guarded database update. A stale update cannot move a returned or closed report back into verification.
 
 ## Folder structure
 
 ```
-supabase/migrations/   001_init · 002_match_details · 003_verification_recovery · 004_agent_runs_demo · 005_rate_limits
+supabase/migrations/   001_init · 002_match_details · 003_verification_recovery · 004_agent_runs_demo · 005_rate_limits · 006_active_match_candidates
 scripts/               e2e.mjs · seed-demo.mjs · seed-demo-clean.mjs · migrate.mjs · env.mjs
 tests/                 scoring.test.mjs · verification.test.mjs
 src/
