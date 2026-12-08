@@ -60,10 +60,21 @@ export async function rateLimit(key: string): Promise<boolean> {
 }
 
 const attempts = new Map<string, { count: number; resetAt: number }>();
+const MAX_FALLBACK_KEYS = 1_000;
+let nextSweepAt = 0;
 
 function memoryLimit(key: string, now = Date.now()): boolean {
   const entry = attempts.get(key);
-  if (!entry || entry.resetAt < now) {
+  if (!entry && attempts.size >= MAX_FALLBACK_KEYS) {
+    if (now >= nextSweepAt) {
+      for (const [expiredKey, attempt] of attempts) {
+        if (attempt.resetAt <= now) attempts.delete(expiredKey);
+      }
+      nextSweepAt = now + WINDOW_SECONDS * 1000;
+    }
+    if (attempts.size >= MAX_FALLBACK_KEYS) return false;
+  }
+  if (!entry || entry.resetAt <= now) {
     attempts.set(key, { count: 1, resetAt: now + WINDOW_SECONDS * 1000 });
     return true;
   }
