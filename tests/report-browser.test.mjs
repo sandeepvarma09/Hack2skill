@@ -114,3 +114,23 @@ test("the production report API validates input before accessing storage", async
   assert.equal(missingPhoto.status, 400);
   assert.match((await missingPhoto.json()).error, /image|photo/i);
 });
+
+test("guest report pages have no automated WCAG A or AA violations on mobile", async (t) => {
+  const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+  for (const type of ["lost", "found"]) {
+    await t.test(type + " report", async (formTest) => {
+      const page = await openReport(formTest, type);
+      await page.addScriptTag({ path: axePath });
+      const violations = await page.evaluate(async () => {
+        const result = await window.axe.run(document, {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+        });
+        return result.violations.map(({ id, nodes }) => ({
+          id,
+          elements: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
+        }));
+      });
+      assert.deepEqual(violations, [], JSON.stringify(violations, null, 2));
+    });
+  }
+});
