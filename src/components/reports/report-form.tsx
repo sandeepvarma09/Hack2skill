@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Copy, KeyRound, Loader2, Lock, PackagePlus, PackageSearch, Sparkles } from "lucide-react";
 import { CATEGORIES, CATEGORY_LABELS, type Report, type ReportType } from "@/types";
@@ -75,10 +75,22 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const feedbackRef = useRef<HTMLElement>(null);
+  const focusFeedback = useRef(false);
+  const registerFeedback = useCallback((element: HTMLElement | null) => {
+    feedbackRef.current = element;
+  }, []);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestion, setSuggestion] = useState<string | null>(null);
 
-  /** Asks the Vision Agent to read the photo and pre-fills empty-or-editable fields. */
+  useEffect(() => {
+    if (focusFeedback.current && feedbackRef.current) {
+      focusFeedback.current = false;
+      feedbackRef.current.focus();
+    }
+  }, [errors, savedReport, serverError]);
+
+  /** Suggests values for empty fields using the selected photo. */
   async function suggestFromPhoto() {
     if (!image || !formRef.current) return;
     setSuggesting(true);
@@ -96,10 +108,11 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
           : `Photo analysis unavailable: ${message ?? `request failed (${res.status})`}. Enter the details manually.`);
         return;
       }
-      const form = formRef.current.elements;
+      const form = formRef.current?.elements;
+      if (!form) return;
       const set = (name: string, value: string) => {
         const el = form.namedItem(name);
-        if ((el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) && value) {
+        if ((el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) && !el.value && value) {
           el.value = value;
         }
       };
@@ -107,12 +120,8 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
       set("category", d.category);
       set("colour", d.color.join(", "));
       if (d.brand !== "Unknown") set("brand", d.brand);
-      const itemName = form.namedItem("itemName");
-      if (itemName instanceof HTMLInputElement && !itemName.value) set("itemName", d.object_type);
-      const description = form.namedItem("description");
-      if (description instanceof HTMLTextAreaElement && !description.value) {
-        set("description", [d.object_type, ...d.distinguishing_features].join(". "));
-      }
+      set("itemName", d.object_type);
+      set("description", [d.object_type, ...d.distinguishing_features].join(". "));
       setSuggestion(`Filled from the photo by Gemini (${Math.round(d.confidence * 100)}% confidence). Check and edit before submitting.`);
     } catch {
       setSuggestion("AI analysis unavailable: network error. Fill the fields manually.");
@@ -141,11 +150,13 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
         next[key] ??= issue.message;
       }
     }
-    if (!image && !errors.image) next.image = "Add a photo so the Vision Agent can analyse it";
-    if (errors.image) next.image = errors.image;
+    if (!image) next.image = errors.image ?? "Add a photo of the item";
 
     setErrors(next);
-    if (!result.success || Object.keys(next).length > 0 || !image) return;
+    if (!result.success || !image) {
+      focusFeedback.current = true;
+      return;
+    }
 
     formData.set("type", type);
     formData.set("image", image);
@@ -158,16 +169,19 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
         for (const [key, messages] of Object.entries(body?.details ?? {})) {
           fieldErrors[key as keyof ReportInput] = messages[0];
         }
+        focusFeedback.current = true;
         setErrors(fieldErrors);
         setServerError(body?.error ?? `Request failed (${res.status})`);
         return;
       }
+      focusFeedback.current = true;
       setSavedReport({
         item: body.item,
         matchCount: body.matching?.status === "completed" ? (body.matching.count ?? 0) : null,
         claimCode: body.claimCode ?? null,
       });
     } catch {
+      focusFeedback.current = true;
       setServerError("Network error. Check your connection and try again.");
     } finally {
       setSubmitting(false);
@@ -177,9 +191,9 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
   if (savedReport) {
     const { item: submitted, matchCount, claimCode } = savedReport;
     return (
-      <Card role="status" aria-live="polite" className="mx-auto max-w-xl p-8 text-center">
+      <Card className="mx-auto max-w-xl p-8 text-center">
         <CheckCircle2 className="mx-auto size-12 text-brand-500" />
-        <h2 className="mt-4 text-lg font-semibold text-ink-950">Report saved</h2>
+        <h2 ref={registerFeedback} tabIndex={-1} className="mt-4 text-lg font-semibold text-ink-950">Report saved</h2>
         <p className="mt-2 text-sm text-ink-600">
           <strong>{submitted.itemName}</strong> was saved with its photo.
         </p>
@@ -259,7 +273,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
     <form ref={formRef} onSubmit={handleSubmit} noValidate className="report-layout grid gap-6">
       <Card className="space-y-6 p-5 sm:p-6">
         {!serverError && Object.values(errors).some(Boolean) && (
-          <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+          <p ref={registerFeedback} tabIndex={-1} className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
             Check the highlighted report fields and photo before submitting.
           </p>
         )}
@@ -374,6 +388,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
           </p>
           <ImageUpload
             file={image}
+            disabled={suggesting || submitting}
             error={errors.image}
             onChange={(file, error) => {
               setImage(file);
@@ -392,7 +407,7 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
           </p>
         </Card>
         {serverError && (
-          <div role="alert" className="flex items-start gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">
+          <div ref={registerFeedback} tabIndex={-1} className="flex items-start gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             {serverError}
           </div>
