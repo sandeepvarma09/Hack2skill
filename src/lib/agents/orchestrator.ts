@@ -69,9 +69,9 @@ async function step<T>(steps: StepReport[], ctx: StepContext<T>, fn: () => Promi
     });
     return value;
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message = `Could not complete ${operation.replace(/_/g, " ")}.`;
     const durationMs = Date.now() - started;
-    console.error(`[orchestrator] ${ctx.agent}.${ctx.operation} failed`, message);
+    console.error(`[orchestrator] ${agent}.${operation} failed`, { kind: err instanceof Error ? err.constructor.name : typeof err });
     steps.push({ agent: ctx.agent, status: "failed", durationMs, error: message });
     await logAgentRun({
       ...logContext,
@@ -327,7 +327,7 @@ async function adminStep(
       matchId,
       status: "failed",
       input: { from: view.match.workflowStatus, actor: "admin", ...input },
-      error: err instanceof Error ? err.message : "Unknown error",
+      error: "Could not complete the recovery operation.",
       durationMs: Date.now() - started,
     });
     throw err;
