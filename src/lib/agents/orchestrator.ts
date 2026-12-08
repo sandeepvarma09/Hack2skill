@@ -49,23 +49,21 @@ interface StepContext<T> {
 }
 
 async function step<T>(steps: StepReport[], ctx: StepContext<T>, fn: () => Promise<T>): Promise<T | null> {
+  const { workflowId, agent, operation, itemId, matchId, input, model } = ctx;
+  const logContext = { workflowId, agent, operation, itemId, matchId, input, model };
   const started = Date.now();
   try {
     const value = await fn();
     const durationMs = Date.now() - started;
     const failure = ctx.failedIf?.(value) ?? null;
-    steps.push({ agent: ctx.agent, status: failure ? "failed" : "ok", durationMs, ...(failure ? { error: failure } : {}) });
+    const output = ctx.output(value);
+    const status = failure ? "failed" : "ok";
+    steps.push({ agent, status, durationMs, ...(failure ? { error: failure } : {}) });
     await logAgentRun({
-      workflowId: ctx.workflowId,
-      agent: ctx.agent,
-      operation: ctx.operation,
-      itemId: ctx.itemId,
-      matchId: ctx.matchId,
-      status: failure ? "failed" : "ok",
-      input: ctx.input,
-      output: ctx.output(value),
+      ...logContext,
+      status,
+      output,
       error: failure,
-      model: ctx.model,
       durationMs,
     });
     return value;
@@ -75,15 +73,9 @@ async function step<T>(steps: StepReport[], ctx: StepContext<T>, fn: () => Promi
     console.error(`[orchestrator] ${ctx.agent}.${ctx.operation} failed`, message);
     steps.push({ agent: ctx.agent, status: "failed", durationMs, error: message });
     await logAgentRun({
-      workflowId: ctx.workflowId,
-      agent: ctx.agent,
-      operation: ctx.operation,
-      itemId: ctx.itemId,
-      matchId: ctx.matchId,
+      ...logContext,
       status: "failed",
-      input: ctx.input,
       error: message,
-      model: ctx.model,
       durationMs,
     });
     return null;
