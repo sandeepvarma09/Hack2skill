@@ -2,7 +2,7 @@ import { z } from "zod";
 import { REPORT_STATUSES } from "@/types";
 import { reportSchema } from "@/lib/report-schema";
 import { listItems } from "@/lib/db/items";
-import { readImageField } from "@/lib/image-check";
+import { readImageField, readImageForm } from "@/lib/image-check";
 import { clientKey, handleRouteError, jsonError } from "@/lib/api";
 import { runIntake } from "@/lib/agents/orchestrator";
 import { isAdmin, rateLimit } from "@/lib/auth/admin";
@@ -30,12 +30,9 @@ export async function GET(request: Request) {
 
 /** Creates a report and runs the agent pipeline through the orchestrator. */
 export async function POST(request: Request) {
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return jsonError(400, "Expected multipart/form-data");
-  }
+  const parsedForm = await readImageForm(request);
+  if (!parsedForm.ok) return jsonError(parsedForm.status, parsedForm.error);
+  const { form } = parsedForm;
 
   const fields: Record<string, string> = {};
   for (const [key, value] of form.entries()) {
@@ -71,7 +68,7 @@ export async function POST(request: Request) {
         // Shown ONCE to the lost-item reporter; only its hash is stored.
         claimCode: intake.claimCode,
       },
-      { status: 201 },
+      { status: 201, headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {
     return handleRouteError(err);
