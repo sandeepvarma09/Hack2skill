@@ -204,3 +204,38 @@ test("confirming a handover requires a staff session", async () => {
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "Admin login required" });
 });
+
+test("upload APIs require a multipart content type", async () => {
+  for (const path of ["/api/reports", "/api/vision/analyze"]) {
+    const response = await fetch(new URL(path, baseURL), {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+    });
+    assert.equal(response.status, 415, path);
+    assert.equal(response.headers.get("cache-control"), "no-store", path);
+  }
+});
+
+test("upload APIs reject an oversized multipart stream without a declared length", async () => {
+  for (const path of ["/api/reports", "/api/vision/analyze"]) {
+    const form = new FormData();
+    form.set("image", new Blob([Buffer.alloc(5 * 1024 * 1024 + 128 * 1024)], { type: photo.mimeType }), photo.name);
+    const multipart = new Response(form);
+    const response = await fetch(new URL(path, baseURL), {
+      method: "POST", headers: { "Content-Type": multipart.headers.get("content-type") },
+      body: multipart.body, duplex: "half",
+    });
+    assert.equal(response.status, 413, path);
+    assert.deepEqual(await response.json(), { error: "Photo upload request is too large" });
+  }
+});
+
+test("public storage errors and private verification responses use safe headers", async () => {
+  const reports = await fetch(new URL("/api/reports", baseURL));
+  assert.equal(reports.status, 503);
+  assert.deepEqual(await reports.json(), { error: "Storage is unavailable" });
+  assert.equal(reports.headers.get("x-powered-by"), null);
+
+  const privateResponse = await fetch(new URL("/api/matches/invalid-id/verification", baseURL));
+  assert.equal(privateResponse.status, 400);
+  assert.equal(privateResponse.headers.get("cache-control"), "no-store");
+});
