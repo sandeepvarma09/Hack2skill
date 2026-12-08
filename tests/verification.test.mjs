@@ -9,7 +9,7 @@ import {
   leaksPublicInfo,
   normalizeAnswer,
 } from "../src/lib/verification/answers.ts";
-import { TRANSITIONS, WORKFLOW_STATUSES, assertTransition, canTransition, itemStatusFor, mirrorsFor, shouldUpdateItem } from "../src/lib/agents/workflow.ts";
+import { TRANSITIONS, WORKFLOW_STATUSES, assertTransition, canTransition, earlierItemStatuses, itemStatusFor, mirrorsFor, shouldUpdateItem } from "../src/lib/agents/workflow.ts";
 import { PUBLIC_ITEM_COLUMNS, PUBLIC_MATCH_COLUMNS, PUBLIC_QUESTION_COLUMNS, SECRET_COLUMN_NAMES } from "../src/lib/db/columns.ts";
 
 test("normalisation ignores case, punctuation and spacing", () => {
@@ -150,4 +150,11 @@ test("agent log sanitiser strips secrets at any depth", () => {
   assert.equal(out.item_id, "x");
   assert.equal(out.nested.keep, 1);
   assert.equal(out.image, "[binary omitted]");
+});
+
+test("batched recovery updates accept only strictly earlier item statuses", () => {
+  assert.deepEqual(earlierItemStatuses("matched"), ["open"]);
+  assert.deepEqual(earlierItemStatuses("verifying"), ["open", "matched"]);
+  assert.deepEqual(earlierItemStatuses("recovered"), ["open", "matched", "verifying"]);
+  assert.deepEqual(earlierItemStatuses("open"), []);
 });
