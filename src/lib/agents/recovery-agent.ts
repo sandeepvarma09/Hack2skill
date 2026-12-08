@@ -1,8 +1,8 @@
 import type { MatchView } from "@/types";
-import { DbError, setItemStatus } from "@/lib/db/items";
+import { advanceItemStatuses, DbError } from "@/lib/db/items";
 import { getMatchView, listMatchViewsForItem } from "@/lib/db/matches";
 import { notify, recordEvent, updateMatchWorkflow, type Actor } from "@/lib/db/workflow";
-import { assertTransition, isTerminal, itemStatusFor, mirrorsFor, shouldUpdateItem, type WorkflowStatus } from "./workflow";
+import { assertTransition, isTerminal, itemStatusFor, mirrorsFor, type WorkflowStatus } from "./workflow";
 
 /**
  * RECOVERY AGENT
@@ -49,11 +49,7 @@ export async function transition(
   if (!ok) throw new DbError("This match was changed by another request. Reload and try again.", 409);
 
   const itemStatus = itemStatusFor(to);
-  if (itemStatus) {
-    for (const report of [view.lost, view.found]) {
-      if (shouldUpdateItem(report.status, itemStatus)) await setItemStatus(report.id, itemStatus);
-    }
-  }
+  if (itemStatus) await advanceItemStatuses([view.lost.id, view.found.id], itemStatus);
 
   await recordEvent(view.match.id, `status_changed`, actor, { from, to, note: options.note ?? null, ...options.detail });
   const message = MESSAGES[to];
