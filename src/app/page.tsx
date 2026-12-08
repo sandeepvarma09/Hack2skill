@@ -25,7 +25,7 @@ const AGENTS = [
   },
 ];
 
-const STEPS = ["Report with a photo", "AI analyses the image", "Ranked matches appear", "Owner proves it, item returns"];
+const STEPS = ["Report a lost or found item", "Analyse the photo", "Review AI matches", "Verify ownership and confirm return"];
 
 export default function Home() {
   return (
@@ -54,11 +54,11 @@ export default function Home() {
             <span className="size-1.5 rounded-full bg-brand-500" /> Built for campuses and public spaces
           </p>
           <h1 className="mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-ink-950 sm:text-6xl">
-            Lost something on campus? <span className="text-brand-600">Four AI agents</span> start looking.
+            Lost &amp; Found <span className="text-brand-600">AI Detective</span>
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-ink-600">
-            AI-powered matching of lost and found items. Upload a photo, and the platform compares it with every report,
-            verifies the real owner and coordinates the handover.
+            Report a lost or found item on campus. The Vision Agent analyses the photo and the Detective Agent ranks
+            likely matches. The Verification Agent checks ownership and staff confirm the return.
           </p>
           <div className="mt-10 flex flex-col gap-3 sm:flex-row">
             <ButtonLink href="/report/lost" size="lg">
@@ -86,8 +86,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">One orchestrator, four specialised agents</h2>
           <p className="mt-3 max-w-2xl text-ink-400">
-            Each agent does one job and passes structured JSON to the next. The orchestrator tracks every step and
-            handles failures.
+            The orchestrator runs each agent as needed and records its outcome in Agent activity.
           </p>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {AGENTS.map(({ icon: Icon, name, text }) => (
