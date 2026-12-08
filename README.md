@@ -12,7 +12,7 @@ Campus lost-and-found records are often scattered across desks and chats. A desc
 
 | Outcome | What to verify | Implementation |
 |---|---|---|
-| Capture lost and found reports | Submit a photo and item details as a guest or while signed in. Save the report link for later. A lost report also issues a private claim code, and signed-in users can find their reports in their profile. | [Report API](src/app/api/reports/route.ts) · [Report form](src/components/reports/report-form.tsx) |
+| Capture lost and found reports | Submit a photo and item details without an account. Save the report link for later. A lost report also issues a private claim code. | [Report API](src/app/api/reports/route.ts) · [Report form](src/components/reports/report-form.tsx) |
 | Identify likely matches | Open AI matches to inspect the ranked candidates, score breakdown and available signals. A dissimilar item should rank below a near match or be excluded. | [Detective Agent](src/lib/agents/detective-agent.ts) · [Scoring tests](tests/scoring.test.mjs) |
 | Verify ownership privately | Use the lost report’s claim code to open the questions. A wrong answer starts a cooldown, while a correct answer can advance the case. Incomplete evidence can go to staff review. | [Verification Agent](src/lib/agents/verification-agent.ts) · [Verification tests](tests/verification.test.mjs) |
 | Coordinate and confirm return | A staff member reviews the case or marks the item returned after handover. The recovery timeline shows the status changes. | [Recovery Agent](src/lib/agents/recovery-agent.ts) · [Workflow rules](src/lib/agents/workflow.ts) |
@@ -100,13 +100,13 @@ src/
     verification/ answers.ts (pure answer checking)
     db/           data layer (server only, service role)
     auth/         admin passcode session, claim codes
-    supabase/     server + browser clients
+    supabase/     data clients
   types/
 ```
 
 ## Known limitations (honest)
 
-- People can submit reports as guests. Optional **Google** sign-in (Supabase Auth) lists new reports in the user’s profile. Ownership verification uses a private **claim code** displayed once when the lost report is created. Staff actions require **ADMIN_PASSCODE**.
+- Public reporting is account-free. Save the report link for later. Ownership verification uses a private **claim code** displayed once when the lost report is created. Staff actions require **ADMIN_PASSCODE**.
 - Notifications are stored in-app only (`notifications` table); no email/SMS provider is configured.
 - "Visual" matching is **attribute-based visual compatibility** from the Vision Agent's extracted attributes, not image embeddings.
 - Gemini availability affects the Vision step; when it fails, the report is still saved, the failure is shown, and fields can be entered manually.
