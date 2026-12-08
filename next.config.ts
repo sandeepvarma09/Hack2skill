@@ -4,17 +4,17 @@ const isDev = process.env.NODE_ENV === "development";
 
 /**
  * Content Security Policy without nonces (pages are statically prerendered).
- * The browser talks to this origin and to Supabase Auth; data and Gemini calls
- * go through the server. Item photos are optimised through /_next/image, and blob: URLs
+ * Data and Gemini calls go through the server. Item photos are optimised
+ * through /_next/image, and blob: URLs
  * are used for local upload previews.
  */
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data: https://*.supabase.co https://*.googleusercontent.com",
+  "img-src 'self' blob: data: https://*.supabase.co",
   "font-src 'self'",
-  // Browser talks to Supabase Auth only (session refresh); data goes through our API.
+  // Allow this origin and the project’s Supabase endpoint.
   "connect-src 'self' https://*.supabase.co",
   "object-src 'none'",
   "base-uri 'self'",
@@ -42,8 +42,6 @@ const nextConfig: NextConfig = {
     // Item photos served from Supabase Storage public buckets.
     remotePatterns: [
       { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
-      // Google profile photos after sign-in.
-      { protocol: "https", hostname: "*.googleusercontent.com" },
     ],
   },
   turbopack: {
