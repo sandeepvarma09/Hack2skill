@@ -1,6 +1,6 @@
 import type { AgentRun, AgentRunAgent, AgentRunStatus } from "@/types";
 import { getServiceClient } from "@/lib/supabase/server";
-import { sanitizeRecord } from "@/lib/agents/sanitize";
+import { sanitize, sanitizeRecord } from "@/lib/agents/sanitize";
 import { DbError } from "./items";
 
 /** SERVER ONLY. agent_runs has RLS with no policies. */
@@ -25,6 +25,7 @@ export interface NewAgentRun {
 /** Writes one log row. Never throws: logging must not break the workflow. */
 export async function logAgentRun(run: NewAgentRun): Promise<void> {
   try {
+    const errorSummary = run.error ? sanitize(run.error) : null;
     const { error } = await getServiceClient()
       .from("agent_runs")
       .insert({
@@ -36,7 +37,7 @@ export async function logAgentRun(run: NewAgentRun): Promise<void> {
         status: run.status,
         input_summary: sanitizeRecord(run.input ?? {}),
         output_summary: sanitizeRecord(run.output ?? {}),
-        error: run.error ? run.error.slice(0, 500) : null,
+        error: typeof errorSummary === "string" ? errorSummary : null,
         model: run.model ?? null,
         duration_ms: run.durationMs ?? null,
       });
