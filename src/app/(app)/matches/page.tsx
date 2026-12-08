@@ -30,7 +30,12 @@ export default async function MatchesPage() {
             icon={Sparkles}
             title="No matches yet"
             description="When a lost and a found report look alike, the Detective Agent lists them here."
-            action={<ButtonLink href="/report/lost">Report an item</ButtonLink>}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <ButtonLink href="/report/lost">Report an item</ButtonLink>
+                <ButtonLink href="/demo" variant="secondary">Try a sample case</ButtonLink>
+              </div>
+            }
           />
         </Card>
       ) : (
