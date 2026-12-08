@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { CheckCircle2, Inbox, PackagePlus, PackageSearch, Sparkles } from "lucide-react";
 import { matchDisplayStatus, type Report } from "@/types";
 import { listItems } from "@/lib/db/items";
-import { listMatchViews } from "@/lib/db/matches";
+import { countPendingMatches, listMatchViews } from "@/lib/db/matches";
 import { safeLoad } from "@/lib/db/safe-load";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -21,23 +21,31 @@ import { formatDateTime } from "@/lib/utils";
 export const metadata: Metadata = { title: "Dashboard · Lost & Found AI Detective" };
 
 const dayLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
+const REPORT_SAMPLE_SIZE = 100;
+const RECENT_MATCH_COUNT = 5;
 
 function lastSevenDays(reports: Report[]): DailyReports[] {
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    return { day: dayLabel.format(d), lost: 0, found: 0 };
-  });
-  for (const r of reports) {
-    const bucket = days.find((d) => d.day === dayLabel.format(new Date(r.createdAt)));
-    if (bucket) bucket[r.type] += 1;
+  const today = new Date();
+  const days = new Map<number, DailyReports>();
+  for (let daysAgo = 6; daysAgo >= 0; daysAgo--) {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo);
+    days.set(day.getTime(), { day: dayLabel.format(day), lost: 0, found: 0 });
   }
-  return days;
+  for (const report of reports) {
+    const day = new Date(report.createdAt).setHours(0, 0, 0, 0);
+    const bucket = days.get(day);
+    if (bucket) bucket[report.type]++;
+  }
+  return [...days.values()];
 }
 
 export default async function DashboardPage() {
   await connection();
-  const result = await safeLoad(() => Promise.all([listItems({ limit: 100 }), listMatchViews(100)]));
+  const result = await safeLoad(() => Promise.all([
+    listItems({ limit: REPORT_SAMPLE_SIZE }),
+    listMatchViews(RECENT_MATCH_COUNT, "created_at"),
+    countPendingMatches(),
+  ]));
 
   const header = (
     <PageHeader
@@ -65,28 +73,28 @@ export default async function DashboardPage() {
     );
   }
 
-  const [reports, matches] = result.data;
-  const count = (fn: (r: Report) => boolean) => reports.filter(fn).length;
+  const [reports, recentMatches, potential] = result.data;
   const recentReports = reports.slice(0, 6);
-  const recentMatches = [...matches]
-    .sort((a, b) => b.match.createdAt.localeCompare(a.match.createdAt))
-    .slice(0, 5);
-  const potential = matches.filter((v) => ["potential_match", "verification_pending", "manual_review"].includes(matchDisplayStatus(v.match))).length;
+  const totals = { lost: 0, found: 0, recovered: 0 };
+  for (const report of reports) {
+    totals[report.type]++;
+    if (report.status === "recovered") totals.recovered++;
+  }
 
   return (
     <>
       {header}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Lost reports" value={count((r) => r.type === "lost")} hint="All time" icon={PackageSearch} iconClassName="bg-rose-50 text-rose-600" />
-        <StatCard label="Found reports" value={count((r) => r.type === "found")} hint="All time" icon={PackagePlus} iconClassName="bg-brand-50 text-brand-600" />
+        <StatCard label="Lost reports" value={totals.lost} hint="Latest 100 reports" icon={PackageSearch} iconClassName="bg-rose-50 text-rose-600" />
+        <StatCard label="Found reports" value={totals.found} hint="Latest 100 reports" icon={PackagePlus} iconClassName="bg-brand-50 text-brand-600" />
         <StatCard label="Potential matches" value={potential} hint="Awaiting verification" icon={Sparkles} iconClassName="bg-violet-50 text-violet-600" />
-        <StatCard label="Recovered" value={count((r) => r.status === "recovered")} hint="Returned to owners" icon={CheckCircle2} iconClassName="bg-emerald-50 text-emerald-600" />
+        <StatCard label="Recovered" value={totals.recovered} hint="Latest 100 reports" icon={CheckCircle2} iconClassName="bg-emerald-50 text-emerald-600" />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title="Reports this week" description="New lost vs found reports per day" />
+          <CardHeader title="Reports this week" description="Lost and found submissions among the latest 100 reports" />
           <div className="p-4">
             <ReportsChart data={lastSevenDays(reports)} />
           </div>
