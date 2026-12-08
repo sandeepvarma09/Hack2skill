@@ -5,13 +5,14 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Copy, KeyRound, Loader2, Lock, PackagePlus, PackageSearch, Sparkles } from "lucide-react";
 import { CATEGORIES, CATEGORY_LABELS, type Report, type ReportType } from "@/types";
 import { reportSchema, type ReportInput } from "@/lib/report-schema";
-import type { VisionResult } from "@/lib/agents/schemas";
+import type { VisionErrorCode, VisionResult } from "@/lib/agents/schemas";
 import { Card } from "@/components/ui/card";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ImageUpload } from "./image-upload";
 import { cn } from "@/lib/utils";
 
 type FieldErrors = Partial<Record<keyof ReportInput | "image", string>>;
+type PhotoAnalysisResponse = Extract<VisionResult, { ok: true }> | { error?: string; code?: VisionErrorCode };
 
 type SavedReport = { item: Report; matchCount: number | null; claimCode: string | null };
 type ReportResponse = {
@@ -86,9 +87,13 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
       const body = new FormData();
       body.set("image", image);
       const res = await fetch("/api/vision/analyze", { method: "POST", body });
-      const result = (await res.json().catch(() => null)) as (VisionResult & { error?: string }) | null;
-      if (!res.ok || !result || !result.ok) {
-        setSuggestion(`AI analysis unavailable: ${result?.error ?? `request failed (${res.status})`}. Fill the fields manually.`);
+      const result = (await res.json().catch(() => null)) as PhotoAnalysisResponse | null;
+      if (!res.ok || !result || !("ok" in result) || !result.ok) {
+        const message = result && "error" in result ? result.error : undefined;
+        const unavailable = result && "code" in result && result.code === "not_configured";
+        setSuggestion(unavailable
+          ? "Photo analysis is off. Enter the item details manually to find matches."
+          : `Photo analysis unavailable: ${message ?? `request failed (${res.status})`}. Enter the details manually.`);
         return;
       }
       const form = formRef.current.elements;
@@ -224,7 +229,9 @@ export function ReportForm({ initialType }: { initialType: ReportType }) {
         )}
         {submitted.aiAnalysis?.status === "failed" && (
           <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            AI analysis failed ({submitted.aiAnalysis.error.message}). Your report is saved; retry from the report page.
+            {submitted.aiAnalysis.error.code === "not_configured"
+              ? "Your photo was saved. Matching uses the details you entered."
+              : `Photo analysis failed (${submitted.aiAnalysis.error.message}). Your report is saved. You can retry from the report page.`}
           </p>
         )}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
