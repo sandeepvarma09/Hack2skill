@@ -31,7 +31,8 @@ const MAX_STRING = 300;
 const MAX_ARRAY = 12;
 const MAX_DEPTH = 4;
 
-const normalise = (k: string) => k.toLowerCase().replace(/[^a-z_]/g, "");
+const normalise = (k: string) => k.toLowerCase().replace(/[^a-z]/g, "");
+const forbiddenKeys = new Set(FORBIDDEN_KEYS.map(normalise));
 
 export function sanitize(value: unknown, depth = 0): unknown {
   if (value === null || value === undefined) return value ?? null;
@@ -47,7 +48,7 @@ export function sanitize(value: unknown, depth = 0): unknown {
   if (typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (FORBIDDEN_KEYS.includes(normalise(k))) continue;
+      if (forbiddenKeys.has(normalise(k))) continue;
       out[k] = sanitize(v, depth + 1);
     }
     return out;
