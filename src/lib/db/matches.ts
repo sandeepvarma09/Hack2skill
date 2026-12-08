@@ -68,26 +68,53 @@ async function withReports(rows: MatchRow[]): Promise<MatchView[]> {
   });
 }
 
-export async function listMatchViews(limit = 50): Promise<MatchView[]> {
-  const { data, error } = await getServiceClient()
-    .from("matches")
-    .select(MATCH_COLUMNS)
-    .order("matching_score", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(limit);
+export async function listMatchViews(limit = 50, orderBy: "matching_score" | "created_at" = "matching_score"): Promise<MatchView[]> {
+  let query = getServiceClient().from("matches").select(MATCH_COLUMNS).order(orderBy, { ascending: false });
+  if (orderBy === "matching_score") query = query.order("created_at", { ascending: false });
+  const { data, error } = await query.limit(limit);
   if (error) throw wrap("Could not load matches", error);
   return withReports(data as MatchRow[]);
 }
 
-export async function listMatchViewsForItem(itemId: string): Promise<MatchView[]> {
+export async function countPendingMatches(): Promise<number> {
+  const { count, error } = await getServiceClient()
+    .from("matches")
+    .select("id", { count: "exact", head: true })
+    .in("workflow_status", ["potential_match", "verification_pending", "manual_review"]);
+  if (error) throw wrap("Could not count pending matches", error);
+  return count ?? 0;
+}
+
+function filterForItem(itemId: string): string {
   // Interpolated into a PostgREST filter below, so it must be a strict UUID.
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId)) {
     throw new DbError("Invalid report id", 400);
   }
+  return `lost_item_id.eq.${itemId},found_item_id.eq.${itemId}`;
+}
+
+export async function listMatchExplanationsForItem(itemId: string) {
+  const filter = filterForItem(itemId);
+  const { data, error } = await getServiceClient()
+    .from("matches")
+    .select("lost_item_id,found_item_id,matching_score,matching_explanation,explanation_source")
+    .or(filter);
+  if (error) throw wrap("Could not load match explanations", error);
+  return (data as Pick<MatchRow, "lost_item_id" | "found_item_id" | "matching_score" | "matching_explanation" | "explanation_source">[]).map((row) => ({
+    lostReportId: row.lost_item_id,
+    foundReportId: row.found_item_id,
+    score: Math.round(Number(row.matching_score)),
+    explanation: row.matching_explanation,
+    explanationSource: row.explanation_source,
+  }));
+}
+
+export async function listMatchViewsForItem(itemId: string): Promise<MatchView[]> {
+  const filter = filterForItem(itemId);
   const { data, error } = await getServiceClient()
     .from("matches")
     .select(MATCH_COLUMNS)
-    .or(`lost_item_id.eq.${itemId},found_item_id.eq.${itemId}`)
+    .or(filter)
     .order("matching_score", { ascending: false });
   if (error) throw wrap("Could not load matches", error);
   return withReports(data as MatchRow[]);
