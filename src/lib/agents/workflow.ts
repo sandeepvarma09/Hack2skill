@@ -2,7 +2,7 @@
  * Match workflow state machine. Every status change goes through
  * assertTransition(). Pure module (no I/O) so it can be unit-tested.
  */
-import type { RecoveryStatus, ReportStatus, VerificationStatus } from "../../types";
+import type { Match, MatchView, RecoveryStatus, Report, ReportStatus, VerificationStatus } from "../../types";
 
 export const WORKFLOW_STATUSES = [
   "potential_match",
@@ -85,4 +85,18 @@ export function shouldUpdateItem(current: ReportStatus, next: ReportStatus): boo
 /** Statuses that may advance to the requested state in a database update. */
 export function earlierItemStatuses(next: ReportStatus): ReportStatus[] {
   return (Object.keys(ITEM_RANK) as ReportStatus[]).filter((current) => shouldUpdateItem(current, next));
+}
+
+/** Build views from the current write results and the reports already loaded for ranking. */
+export function pendingVerificationViews(
+  matches: readonly Match[],
+  reports: ReadonlyMap<string, Report>,
+  minScore: number,
+): MatchView[] {
+  return matches.flatMap((match) => {
+    if (match.workflowStatus !== "potential_match" || match.score < minScore) return [];
+    const lost = reports.get(match.lostReportId);
+    const found = reports.get(match.foundReportId);
+    return lost && found ? [{ match, lost, found }] : [];
+  });
 }
