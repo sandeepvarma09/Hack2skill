@@ -35,6 +35,10 @@ npm run build
 npm run test:e2e   # needs the dev server, configured services, current migrations and 2+ photos in ../test-images
 ```
 
+## Test the manual reporting path
+
+Configure Supabase and a local `ADMIN_PASSCODE`, run the migrations, and start the app with `GEMINI_API_KEY` unset. Run `npm run test:e2e -- --manual` in a second terminal. The script supplies synthetic photos, checks manual reporting and private ownership verification, exercises the protected recovery API, and cleans up its test reports.
+
 ## Production mode locally
 
 ```powershell
