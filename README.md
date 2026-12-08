@@ -26,6 +26,10 @@ Run `npm ci` and `npm run test:unit` to check deterministic matching, ownership 
 
 Without Gemini, reporters enter item details manually. Photos are saved with reports, matching uses the supplied fields, and ownership verification uses a question based on the reporter’s private details or routes the case to staff review. The manual path still uses Supabase for data and photos. For a configured test backend, `npm run test:e2e -- --manual` exercises guest reporting, matching, verification, and staff-confirmed recovery with synthetic photos and no Gemini key. See [local setup](docs/RUNNING_LOCALLY.md).
 
+### Browser regression checks
+
+[GitHub CI](.github/workflows/ci.yml) runs Chromium against the production build at a mobile viewport. It checks guest form validation and focus, photo selection and removal, preservation of typed details during photo suggestions, and focus on the saved-report confirmation. The successful submission and photo suggestion use controlled API responses. A separate test sends invalid and incomplete requests to the real report API. These checks run without Supabase or Gemini credentials.
+
 ## Architecture
 
 ```mermaid
