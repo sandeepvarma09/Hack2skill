@@ -27,12 +27,14 @@ export default function Home() {
         Skip to main content
       </a>
       <header className="border-b border-ink-200 bg-white">
-        <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-8">
           <Logo />
-          <Link href="/demo" className="text-sm font-semibold text-brand-700 underline focus-visible:outline-2 focus-visible:outline-brand-600">Try a sample case</Link>
-          <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-brand-600">
-            <LayoutDashboard aria-hidden="true" className="size-4" /> Dashboard
-          </Link>
+          <nav aria-label="Quick links" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Link href="/demo" className="text-sm font-semibold text-brand-700 underline focus-visible:outline-2 focus-visible:outline-brand-600">Try a sample case</Link>
+            <Link href="/dashboard" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-brand-600">
+              <LayoutDashboard aria-hidden="true" className="size-4" /> Dashboard
+            </Link>
+          </nav>
         </div>
       </header>
 
