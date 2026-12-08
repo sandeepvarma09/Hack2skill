@@ -3,7 +3,7 @@ import type { Report } from "@/types";
 import { getGeminiEnv } from "@/lib/env";
 import { withModelFallback } from "./gemini-call";
 import { DbError, getItem, listItems, markItemsMatched } from "@/lib/db/items";
-import { listMatchViewsForItem, upsertMatches, type MatchToSave } from "@/lib/db/matches";
+import { listMatchExplanationsForItem, upsertMatches, type MatchToSave } from "@/lib/db/matches";
 import { rankCandidates, SIGNAL_LABELS, type MatchableItem, type MatchResult, type SignalKey } from "@/lib/matching/scoring";
 
 /**
@@ -94,20 +94,20 @@ export async function findMatchesForItem(itemId: string): Promise<DetectiveRun> 
   // Pre-filter in SQL: opposite type, still active, reported within the candidate
   // window. Scoring stays deterministic over the rows returned. Existing matches
   // load in parallel.
-  const [candidates, existingViews] = await Promise.all([
+  const [candidates, existingExplanations] = await Promise.all([
     listItems({
       type: opposite,
       statuses: ["open", "matched"],
       window: { around: item.occurredAt, days: CANDIDATE_WINDOW_DAYS },
       limit: 200,
     }),
-    listMatchViewsForItem(itemId),
+    listMatchExplanationsForItem(itemId),
   ]);
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const ranked = rankCandidates(toMatchable(item), candidates.map(toMatchable), MAX_MATCHES);
 
   // Reuse stored explanations when the score has not changed: no LLM call, same text.
-  const existing = new Map(existingViews.map((v) => [`${v.match.lostReportId}:${v.match.foundReportId}`, v.match]));
+  const existing = new Map(existingExplanations.map((match) => [`${match.lostReportId}:${match.foundReportId}`, match]));
 
   const toSave: MatchToSave[] = [];
   for (const [index, result] of ranked.entries()) {
