@@ -30,6 +30,17 @@ Without Gemini, reporters enter item details manually. Photos are saved with rep
 
 [GitHub CI](.github/workflows/ci.yml) runs Chromium against the production build at a mobile viewport. It checks guest form validation and focus, photo selection and removal, preservation of typed details during photo suggestions, and focus on the saved-report confirmation. The successful submission and photo suggestion use controlled API responses. A separate test sends invalid and incomplete requests to the real report API. These checks run without Supabase or Gemini credentials.
 
+## Judging evidence
+
+| Criterion | Code and verification |
+| --- | --- |
+| Code quality | The [orchestrator](src/lib/agents/orchestrator.ts) coordinates agents. The [scorer](src/lib/matching/scoring.ts) and [ownership answer checks](src/lib/verification/answers.ts) are deterministic and unit-tested. CI checks lint, types, and the production build. |
+| Security | The server keeps ownership notes and expected answers private. [Verification tests](tests/verification.test.mjs) check public field exclusions and sensitive log redaction. |
+| Efficiency | Intake reuses persisted data, matching normalizes the incoming report once, and the [active candidate index](supabase/migrations/006_active_match_candidates.sql) supports the database filter. See [Performance checks](#performance-checks) for the fixture sizes and timings. |
+| Testing | [GitHub CI](.github/workflows/ci.yml) runs unit tests and [Chromium checks](tests/report-browser.test.mjs) covering guest reporting, validation, photos, and API error responses. |
+| Accessibility | The [report form](src/components/reports/report-form.tsx) connects each error or hint to its control. The Chromium suite checks keyboard focus and scans both guest report pages at a mobile viewport. |
+| Problem alignment | Follow the [two-minute walkthrough](docs/DEMO_SCRIPT.md) from reporting a lost item through matching, ownership verification, and handover. |
+
 ## Architecture
 
 ```mermaid
