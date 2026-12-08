@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { validateImage } from "@/lib/report-schema";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ export function ImageUpload({
   error?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const errorId = useId();
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -66,6 +67,7 @@ export function ImageUpload({
       ) : (
         <button
           type="button"
+          aria-describedby={error ? errorId : undefined}
           onClick={() => inputRef.current?.click()}
           onDragOver={(e) => {
             e.preventDefault();
@@ -94,10 +96,16 @@ export function ImageUpload({
         ref={inputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp"
-        className="sr-only"
-        onChange={(e) => pick(e.target.files?.[0])}
+        hidden
+        onChange={(e) => {
+          const selected = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          pick(selected);
+        }}
       />
-      {error && <p className="mt-1.5 text-xs text-rose-600">{error}</p>}
+      <p id={errorId} role="status" className={error ? "mt-1.5 text-xs text-rose-600" : "sr-only"}>
+        {error}
+      </p>
     </div>
   );
 }
