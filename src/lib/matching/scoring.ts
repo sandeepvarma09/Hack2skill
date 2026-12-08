@@ -25,6 +25,7 @@ export const WEIGHTS = {
 } as const;
 
 export type SignalKey = keyof typeof WEIGHTS;
+const SIGNAL_KEYS = Object.keys(WEIGHTS) as SignalKey[];
 
 export const SIGNAL_LABELS: Record<SignalKey, string> = {
   visual: "Attribute-based visual compatibility",
@@ -185,7 +186,12 @@ function intersection(a: Set<string>, b: Set<string>): string[] {
 /** Ochiai / set-cosine similarity: |A∩B| / sqrt(|A|·|B|). Robust to different lengths. */
 export function setCosine(a: Set<string>, b: Set<string>): number {
   if (a.size === 0 || b.size === 0) return 0;
-  return intersection(a, b).length / Math.sqrt(a.size * b.size);
+  const [smaller, larger] = a.size <= b.size ? [a, b] : [b, a];
+  let shared = 0;
+  for (const token of smaller) {
+    if (larger.has(token)) shared++;
+  }
+  return shared / Math.sqrt(a.size * b.size);
 }
 
 function colourSet(colours: string[]): Set<string> {
@@ -228,21 +234,39 @@ interface Signal extends SignalScore {
   reasons?: string[];
 }
 
-function visualSignal(lost: MatchableItem, found: MatchableItem): Signal {
+function prepareItem(item: MatchableItem) {
+  const { vision } = item;
+  return {
+    item,
+    objectTokens: tokens(vision?.object_type ?? item.itemName),
+    colours: colourSet(vision?.color ?? (item.colour ? [item.colour] : [])),
+    brand: known(vision?.brand) ?? known(item.brand),
+    materialTokens: tokens(known(vision?.material)),
+    featureTokens: tokens(vision?.distinguishing_features.join(" ")),
+    descriptionTokens: tokens(`${item.itemName} ${item.description ?? ""}`),
+    locationTokens: tokens(item.location),
+    occurredAtMs: item.occurredAt ? Date.parse(item.occurredAt) : NaN,
+  };
+}
+
+type PreparedItem = ReturnType<typeof prepareItem>;
+
+function visualSignal(a: PreparedItem, b: PreparedItem): Signal {
+  const lost = a.item;
   const parts: Part[] = [];
   const notes: string[] = [];
   const reasons: string[] = [];
 
-  const typeA = tokens(lost.vision?.object_type ?? lost.itemName);
-  const typeB = tokens(found.vision?.object_type ?? found.itemName);
+  const typeA = a.objectTokens;
+  const typeB = b.objectTokens;
   if (typeA.size && typeB.size) {
     const s = setCosine(typeA, typeB);
     parts.push({ weight: 0.35, score: s });
     notes.push(`object type ${round2(s)}`);
   }
 
-  const coloursA = colourSet(lost.vision?.color ?? (lost.colour ? [lost.colour] : []));
-  const coloursB = colourSet(found.vision?.color ?? (found.colour ? [found.colour] : []));
+  const coloursA = a.colours;
+  const coloursB = b.colours;
   let sharedColours: string[] = [];
   if (coloursA.size && coloursB.size) {
     sharedColours = intersection(coloursA, coloursB);
@@ -251,8 +275,8 @@ function visualSignal(lost: MatchableItem, found: MatchableItem): Signal {
     notes.push(`colour ${round2(s)}`);
   }
 
-  const brandA = known(lost.vision?.brand) ?? known(lost.brand);
-  const brandB = known(found.vision?.brand) ?? known(found.brand);
+  const brandA = a.brand;
+  const brandB = b.brand;
   if (brandA && brandB) {
     const same = brandA === brandB || brandA.includes(brandB) || brandB.includes(brandA);
     parts.push({ weight: 0.15, score: same ? 1 : 0 });
@@ -260,19 +284,19 @@ function visualSignal(lost: MatchableItem, found: MatchableItem): Signal {
     if (same) reasons.push(`Same brand reported (${lost.vision?.brand && known(lost.vision.brand) ? lost.vision.brand : lost.brand})`);
   }
 
-  const materialA = tokens(known(lost.vision?.material));
-  const materialB = tokens(known(found.vision?.material));
+  const materialA = a.materialTokens;
+  const materialB = b.materialTokens;
   if (materialA.size && materialB.size) {
     const s = setCosine(materialA, materialB);
     parts.push({ weight: 0.1, score: s });
     notes.push(`material ${round2(s)}`);
   }
 
-  const featuresA = tokens(lost.vision?.distinguishing_features.join(" "));
-  const featuresB = tokens(found.vision?.distinguishing_features.join(" "));
+  const featuresA = a.featureTokens;
+  const featuresB = b.featureTokens;
   if (featuresA.size && featuresB.size) {
     const shared = intersection(featuresA, featuresB);
-    const s = setCosine(featuresA, featuresB);
+    const s = shared.length / Math.sqrt(featuresA.size * featuresB.size);
     parts.push({ weight: 0.15, score: s });
     notes.push(`features ${round2(s)}`);
     if (shared.length >= 2) reasons.push(`Shared visible features: ${shared.slice(0, 4).join(", ")}`);
@@ -293,14 +317,14 @@ function visualSignal(lost: MatchableItem, found: MatchableItem): Signal {
   };
 }
 
-function descriptionSignal(lost: MatchableItem, found: MatchableItem): Signal {
-  const a = tokens(`${lost.itemName} ${lost.description ?? ""}`);
-  const b = tokens(`${found.itemName} ${found.description ?? ""}`);
+function descriptionSignal(lost: PreparedItem, found: PreparedItem): Signal {
+  const a = lost.descriptionTokens;
+  const b = found.descriptionTokens;
   if (a.size === 0 || b.size === 0) {
     return { score: null, weight: WEIGHTS.description, available: false, detail: "Not enough information" };
   }
   const shared = intersection(a, b);
-  const score = setCosine(a, b);
+  const score = shared.length / Math.sqrt(a.size * b.size);
   return {
     score,
     weight: WEIGHTS.description,
@@ -349,7 +373,9 @@ function haversineMetres(lat1: number, lon1: number, lat2: number, lon2: number)
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
-function locationSignal(lost: MatchableItem, found: MatchableItem): Signal {
+function locationSignal(a: PreparedItem, b: PreparedItem): Signal {
+  const { item: lost } = a;
+  const { item: found } = b;
   if (lost.latitude != null && lost.longitude != null && found.latitude != null && found.longitude != null) {
     const metres = haversineMetres(lost.latitude, lost.longitude, found.latitude, found.longitude);
     const score = Math.exp(-metres / 300);
@@ -361,14 +387,14 @@ function locationSignal(lost: MatchableItem, found: MatchableItem): Signal {
       reasons: (score >= 0.5 ? [`Reported about ${Math.round(metres)} m apart`] : []),
     };
   }
-  const a = tokens(lost.location);
-  const b = tokens(found.location);
-  if (a.size === 0 || b.size === 0) {
+  const placesA = a.locationTokens;
+  const placesB = b.locationTokens;
+  if (placesA.size === 0 || placesB.size === 0) {
     return { score: null, weight: WEIGHTS.location, available: false, detail: "Not enough information" };
   }
-  const shared = intersection(a, b);
-  let score = setCosine(a, b);
-  const contained = shared.length > 0 && (shared.length === a.size || shared.length === b.size);
+  const shared = intersection(placesA, placesB);
+  let score = shared.length / Math.sqrt(placesA.size * placesB.size);
+  const contained = shared.length > 0 && (shared.length === placesA.size || shared.length === placesB.size);
   if (contained) score = Math.max(score, 0.85);
   return {
     score,
@@ -381,9 +407,9 @@ function locationSignal(lost: MatchableItem, found: MatchableItem): Signal {
 
 const HOUR = 3_600_000;
 
-function timeSignal(lost: MatchableItem, found: MatchableItem): Signal {
-  const tLost = lost.occurredAt ? Date.parse(lost.occurredAt) : NaN;
-  const tFound = found.occurredAt ? Date.parse(found.occurredAt) : NaN;
+function timeSignal(lost: PreparedItem, found: PreparedItem): Signal {
+  const tLost = lost.occurredAtMs;
+  const tFound = found.occurredAtMs;
   if (Number.isNaN(tLost) || Number.isNaN(tFound)) {
     return { score: null, weight: WEIGHTS.time, available: false, detail: "Not enough information" };
   }
@@ -411,18 +437,21 @@ export function confidenceLabel(score: number): ConfidenceLabel {
 
 /** Scores a lost/found pair. Arguments may be given in either order. */
 export function scorePair(a: MatchableItem, b: MatchableItem): MatchResult {
-  const lost = a.type === "lost" ? a : b;
-  const found = a.type === "lost" ? b : a;
+  return scorePreparedPair(prepareItem(a), prepareItem(b));
+}
+
+function scorePreparedPair(a: PreparedItem, b: PreparedItem): MatchResult {
+  const [lost, found] = a.item.type === "lost" ? [a, b] : [b, a];
 
   const signals: Record<SignalKey, Signal> = {
     visual: visualSignal(lost, found),
     description: descriptionSignal(lost, found),
-    category: categorySignal(lost, found),
+    category: categorySignal(lost.item, found.item),
     location: locationSignal(lost, found),
     time: timeSignal(lost, found),
   };
 
-  const keys = Object.keys(WEIGHTS) as SignalKey[];
+  const keys = SIGNAL_KEYS;
   const used = keys.filter((k) => signals[k].available);
   const availableWeight = used.reduce((s, k) => s + WEIGHTS[k], 0);
   const coverage = availableWeight / 100;
@@ -449,8 +478,8 @@ export function scorePair(a: MatchableItem, b: MatchableItem): MatchResult {
 
   const matching_score = Math.round(score);
   return {
-    lost_item_id: lost.id,
-    found_item_id: found.id,
+    lost_item_id: lost.item.id,
+    found_item_id: found.item.id,
     matching_score,
     score_breakdown: breakdown,
     matching_reasons: reasons,
@@ -464,9 +493,10 @@ export function scorePair(a: MatchableItem, b: MatchableItem): MatchResult {
 
 /** Scores one item against candidates and returns ranked matches at or above MIN_MATCH_SCORE. */
 export function rankCandidates(item: MatchableItem, candidates: MatchableItem[], limit = 10): MatchResult[] {
+  const prepared = prepareItem(item);
   return candidates
-    .filter((c) => canCompare(item, c))
-    .map((c) => scorePair(item, c))
+    .filter((candidate) => canCompare(item, candidate))
+    .map((candidate) => scorePreparedPair(prepared, prepareItem(candidate)))
     .filter((r) => r.matching_score >= MIN_MATCH_SCORE)
     .sort((x, y) => y.matching_score - x.matching_score || x.found_item_id.localeCompare(y.found_item_id) || x.lost_item_id.localeCompare(y.lost_item_id))
     .slice(0, limit);
