@@ -49,27 +49,24 @@ export function isTerminal(status: WorkflowStatus): boolean {
   return TRANSITIONS[status].length === 0;
 }
 
-/** Legacy mirror columns kept in sync with workflow_status. */
-export function mirrorsFor(status: WorkflowStatus): {
+type WorkflowMirrors = {
   verification_status: VerificationStatus;
   recovery_status: RecoveryStatus;
-} {
-  const verification_status: VerificationStatus =
-    status === "potential_match"
-      ? "pending"
-      : status === "verification_pending" || status === "manual_review"
-        ? "in_progress"
-        : status === "rejected"
-          ? "rejected"
-          : "verified";
-  const recovery_status: RecoveryStatus =
-    status === "recovery_in_progress"
-      ? "in_progress"
-      : status === "recovered"
-        ? "recovered"
-        : status === "rejected"
-          ? "cancelled"
-          : "not_started";
+};
+
+const WORKFLOW_EFFECTS: Record<WorkflowStatus, WorkflowMirrors & { itemStatus: ReportStatus | null }> = {
+  potential_match: { verification_status: "pending", recovery_status: "not_started", itemStatus: null },
+  verification_pending: { verification_status: "in_progress", recovery_status: "not_started", itemStatus: "verifying" },
+  verification_passed: { verification_status: "verified", recovery_status: "not_started", itemStatus: "verifying" },
+  manual_review: { verification_status: "in_progress", recovery_status: "not_started", itemStatus: "verifying" },
+  recovery_in_progress: { verification_status: "verified", recovery_status: "in_progress", itemStatus: "verifying" },
+  recovered: { verification_status: "verified", recovery_status: "recovered", itemStatus: "recovered" },
+  rejected: { verification_status: "rejected", recovery_status: "cancelled", itemStatus: null },
+};
+
+/** Legacy mirror columns kept in sync with workflow_status. */
+export function mirrorsFor(status: WorkflowStatus): WorkflowMirrors {
+  const { verification_status, recovery_status } = WORKFLOW_EFFECTS[status];
   return { verification_status, recovery_status };
 }
 
@@ -77,11 +74,7 @@ const ITEM_RANK: Record<ReportStatus, number> = { open: 0, matched: 1, verifying
 
 /** Item status implied by a match entering `status`, or null for no change. */
 export function itemStatusFor(status: WorkflowStatus): ReportStatus | null {
-  if (status === "recovered") return "recovered";
-  if (status === "verification_pending" || status === "manual_review" || status === "verification_passed" || status === "recovery_in_progress") {
-    return "verifying";
-  }
-  return null;
+  return WORKFLOW_EFFECTS[status].itemStatus;
 }
 
 /** Items only move forward: never downgrade (e.g. a recovered item stays recovered). */
