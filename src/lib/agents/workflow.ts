@@ -81,3 +81,8 @@ export function itemStatusFor(status: WorkflowStatus): ReportStatus | null {
 export function shouldUpdateItem(current: ReportStatus, next: ReportStatus): boolean {
   return ITEM_RANK[next] > ITEM_RANK[current];
 }
+
+/** Statuses that may advance to the requested state in a database update. */
+export function earlierItemStatuses(next: ReportStatus): ReportStatus[] {
+  return (Object.keys(ITEM_RANK) as ReportStatus[]).filter((current) => shouldUpdateItem(current, next));
+}
