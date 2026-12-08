@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { after, before, test } from "node:test";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const baseURL = process.env.TEST_BASE_URL ?? "http://127.0.0.1:3100";
+const photo = {
+  name: "backpack.png",
+  mimeType: "image/png",
+  buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aR1sAAAAASUVORK5CYII=", "base64"),
+};
+
+let browser;
+before(async () => { browser = await chromium.launch(); });
+after(async () => { await browser?.close(); });
+
+async function openReport(t, type) {
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.setDefaultTimeout(7000);
+  await page.goto("/report/" + type);
+  return page;
+}
+
+async function assertFocused(page, element, selector) {
+  await element.waitFor({ state: "visible" });
+  await page.waitForFunction((value) => document.activeElement?.matches(value), selector);
+}
+
+test("empty guest report focuses validation feedback and describes invalid fields", async (t) => {
+  const page = await openReport(t, "lost");
+  await page.getByRole("button", { name: "Submit lost report" }).click();
+  const feedback = page.getByText("Check the highlighted report fields and photo before submitting.");
+  await assertFocused(page, feedback, "form p[tabindex='-1']");
+  const name = page.getByRole("textbox", { name: "Item name" });
+  assert.equal(await name.getAttribute("aria-invalid"), "true");
+  const message = await name.getAttribute("aria-describedby");
+  assert.equal(await page.locator("#" + message).textContent(), "Enter the item name");
+  assert.equal(await name.getAttribute("required"), "");
+});
+
+test("photo selection and removal keep the next keyboard action focused", async (t) => {
+  const page = await openReport(t, "found");
+  await page.locator("input[type=file]").setInputFiles(photo);
+  const remove = page.getByRole("button", { name: "Remove item photo" });
+  await assertFocused(page, remove, "button[aria-label='Remove item photo']");
+  await remove.press("Enter");
+  const upload = page.getByRole("button", { name: /Click to upload/ });
+  await upload.waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.activeElement?.textContent?.includes("Click to upload"));
+  assert.equal(await page.getByRole("img", { name: "Selected item preview" }).count(), 0);
+});
+
+test("photo suggestions preserve typed details and the guest confirmation receives focus", async (t) => {
+  const page = await openReport(t, "lost");
+  await page.route("**/api/vision/analyze", (route) => route.fulfill({ json: {
+    ok: true,
+    data: { category: "bags", color: ["Black"], object_type: "Backpack", brand: "Unknown", distinguishing_features: ["Front pocket"], confidence: 0.85 },
+  } }));
+  await page.route("**/api/reports", (route) => route.fulfill({ json: {
+    item: { id: "fixture-report", itemName: "My campus backpack" },
+    matching: { status: "completed", count: 0 },
+    claimCode: "TEST-CLAIM",
+  } }));
+  await page.getByRole("textbox", { name: "Item name" }).fill("My campus backpack");
+  await page.getByRole("textbox", { name: "Colour" }).fill("Blue");
+  await page.locator("input[type=file]").setInputFiles(photo);
+  await page.getByRole("button", { name: /Fill details from photo/ }).click();
+  await page.getByText(/Suggested details from the photo/).waitFor();
+  assert.equal(await page.locator("#itemName").inputValue(), "My campus backpack");
+  assert.equal(await page.locator("#colour").inputValue(), "Blue");
+  assert.equal(await page.locator("#category").inputValue(), "bags");
+  await page.getByRole("textbox", { name: "Last seen location" }).fill("Central library");
+  await page.locator("#occurredAt").fill("2025-01-15T12:00");
+  const submitted = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/reports" && request.method() === "POST");
+  await page.getByRole("button", { name: "Submit lost report" }).click();
+  const request = await submitted;
+  assert.match(request.postData() ?? "", /My campus backpack/);
+  assert.match(request.postData() ?? "", /name="image"; filename="backpack.png"/);
+  await assertFocused(page, page.getByRole("heading", { name: "Report saved" }), "h2[tabindex='-1']");
+  assert.equal(await page.getByRole("link", { name: "View report and Agent activity" }).getAttribute("href"), "/reports/fixture-report");
+});
