@@ -9,7 +9,7 @@ import {
   leaksPublicInfo,
   normalizeAnswer,
 } from "../src/lib/verification/answers.ts";
-import { TRANSITIONS, WORKFLOW_STATUSES, assertTransition, canTransition, earlierItemStatuses, itemStatusFor, mirrorsFor, shouldUpdateItem } from "../src/lib/agents/workflow.ts";
+import { TRANSITIONS, WORKFLOW_STATUSES, assertTransition, canTransition, earlierItemStatuses, itemStatusFor, mirrorsFor, pendingVerificationViews, shouldUpdateItem } from "../src/lib/agents/workflow.ts";
 import { PUBLIC_ITEM_COLUMNS, PUBLIC_MATCH_COLUMNS, PUBLIC_QUESTION_COLUMNS, SECRET_COLUMN_NAMES } from "../src/lib/db/columns.ts";
 
 test("normalisation ignores case, punctuation and spacing", () => {
@@ -157,4 +157,19 @@ test("batched recovery updates accept only strictly earlier item statuses", () =
   assert.deepEqual(earlierItemStatuses("verifying"), ["open", "matched"]);
   assert.deepEqual(earlierItemStatuses("recovered"), ["open", "matched", "verifying"]);
   assert.deepEqual(earlierItemStatuses("open"), []);
+});
+
+test("intake only starts verification for saved strong matches still pending", () => {
+  const lost = { id: "lost" };
+  const found = { id: "found" };
+  const reports = new Map([[lost.id, lost], [found.id, found]]);
+  const candidate = { id: "open-match", lostReportId: lost.id, foundReportId: found.id, score: 50, workflowStatus: "potential_match" };
+  const matches = [
+    { ...candidate, id: "weak-match", score: 49 },
+    { ...candidate, id: "verified-match", score: 81, workflowStatus: "verification_passed" },
+    { ...candidate, id: "missing-report", foundReportId: "missing", score: 90 },
+    candidate,
+  ];
+  assert.deepEqual(pendingVerificationViews(matches, reports, 50), [{ match: candidate, lost, found }]);
+  assert.deepEqual(pendingVerificationViews([], reports, 50), []);
 });
