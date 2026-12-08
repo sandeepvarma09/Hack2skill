@@ -1,5 +1,5 @@
 import { analyzeItemImage } from "@/lib/agents/vision-agent";
-import { readImageField } from "@/lib/image-check";
+import { readImageField, readImageForm } from "@/lib/image-check";
 import { jsonError } from "@/lib/api";
 
 // Calls Gemini; allow time on serverless hosts.
@@ -17,12 +17,9 @@ const STATUS_BY_CODE = {
 
 /** Analyses a photo without saving anything. Used to pre-fill the report form. */
 export async function POST(request: Request) {
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return jsonError(400, "Expected multipart/form-data");
-  }
+  const parsedForm = await readImageForm(request);
+  if (!parsedForm.ok) return jsonError(parsedForm.status, parsedForm.error);
+  const { form } = parsedForm;
   const read = await readImageField(form);
   if (!read.ok) return jsonError(read.status, read.error);
 
