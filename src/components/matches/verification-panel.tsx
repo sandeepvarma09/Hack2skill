@@ -52,37 +52,49 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
   // Computed when data loads (not during render) to keep rendering pure.
   const [locked, setLocked] = useState(false);
 
-  async function load(code = claimCode) {
+  async function refreshVerification(code: string) {
+    const headers = { "x-claim-code": code };
+    const matchUrl = `/api/matches/${matchId}`;
+    const [verification, activity, agentActivity] = await Promise.allSettled([
+      fetch(`${matchUrl}/verification`, { headers }),
+      fetch(`${matchUrl}/activity`, { headers }).then(async (response) =>
+        response.ok ? ((await response.json()) as { events: ActivityEvent[] }).events : [],
+      ),
+      fetch(`${matchUrl}/agent-activity`, { headers }).then(async (response) =>
+        response.ok ? ((await response.json()) as { runs: AgentRun[] }).runs : null,
+      ),
+    ]);
+    if (verification.status === "rejected") throw verification.reason;
+    const response = verification.value;
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body || !Array.isArray(body.questions)) {
+      return body?.error ?? `Could not load verification (${response.status}).`;
+    }
+    const next = body as VerificationState;
+    setState(next);
+    setLocked(Boolean(next.lockedUntil && Date.parse(next.lockedUntil) > Date.now()));
+    setEvents(activity.status === "fulfilled" ? activity.value : []);
+    setRuns(agentActivity.status === "fulfilled" ? agentActivity.value : null);
+    return null;
+  }
+
+  async function unlock(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (loading || claimCode.trim().length < 6) return;
     setLoading(true);
     setError(null);
     try {
-      const headers = { "x-claim-code": code.trim() };
-      const [res, act, agentRes] = await Promise.all([
-        fetch(`/api/matches/${matchId}/verification`, { headers }),
-        fetch(`/api/matches/${matchId}/activity`, { headers }),
-        fetch(`/api/matches/${matchId}/agent-activity`, { headers }),
-      ]);
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        setError(body?.error ?? `Request failed (${res.status})`);
-        setState(null);
-        return;
-      }
-      const next = body as VerificationState;
-      setState(next);
-      setLocked(Boolean(next.lockedUntil && Date.parse(next.lockedUntil) > Date.now()));
-      if (act.ok) setEvents(((await act.json()) as { events: ActivityEvent[] }).events);
-      if (agentRes.ok) setRuns(((await agentRes.json()) as { runs: AgentRun[] }).runs);
+      setError(await refreshVerification(claimCode.trim()));
     } catch {
-      setError("Network error. Try again.");
+      setError("Could not load verification. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
   }
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!state) return;
+    if (!state || loading || locked) return;
     setLoading(true);
     setError(null);
     setResult(null);
@@ -96,14 +108,18 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
         }),
       });
       const body = await res.json().catch(() => null);
-      if (!res.ok) {
+      if (!res.ok || !body) {
         setError(body?.error ?? `Request failed (${res.status})`);
-      } else {
-        setResult({ result: body.result, message: body.message });
-        setAnswers({});
+        return;
       }
-      await load();
+      setResult({ result: body.result, message: body.message });
+      setAnswers({});
       router.refresh();
+      try {
+        setError(await refreshVerification(claimCode.trim()));
+      } catch {
+        setError("Your answers were submitted, but verification status could not be refreshed.");
+      }
     } catch {
       setError("Network error. Try again.");
     } finally {
@@ -117,10 +133,8 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
       <div className="space-y-4 p-5">
         {!state ? (
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              load();
-            }}
+            onSubmit={unlock}
+            aria-busy={loading}
             className="space-y-3"
           >
             <label htmlFor="claimCode" className="flex items-center gap-2 text-sm font-medium text-ink-800">
@@ -132,17 +146,19 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
               onChange={(e) => setClaimCode(e.target.value)}
               placeholder="LF-XXXX-XXXX"
               autoComplete="off"
+              aria-describedby="claim-code-help"
+              readOnly={loading}
               className={`${inputClass} font-mono uppercase`}
             />
             <Button type="submit" className="w-full" disabled={loading || claimCode.trim().length < 6}>
               {loading && <Loader2 className="size-4 animate-spin" />} Unlock verification
             </Button>
-            <p className="text-xs text-ink-500">
+            <p id="claim-code-help" className="text-xs text-ink-500">
               Use the private claim code shown when you submitted the lost report. It unlocks ownership verification for this match.
             </p>
           </form>
         ) : state.status === "verification_pending" && state.questions.length > 0 ? (
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} aria-busy={loading} className="space-y-4">
             {state.questions.map((q, i) => (
               <div key={q.id}>
                 <label htmlFor={`a-${q.id}`} className="mb-1.5 flex items-start gap-2 text-sm font-medium text-ink-800">
@@ -154,12 +170,14 @@ export function VerificationPanel({ matchId }: { matchId: string }) {
                   value={answers[q.id] ?? ""}
                   onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
                   maxLength={300}
-                  disabled={Boolean(locked)}
+                  disabled={locked}
+                  readOnly={loading}
+                  aria-describedby="verification-attempts"
                   className={inputClass}
                 />
               </div>
             ))}
-            <p className="text-xs text-ink-500">
+            <p id="verification-attempts" className="text-xs text-ink-500">
               {state.questions[0]?.generatedBy === "ai"
                 ? "Questions written by Google Gemini from the owner's private details. "
                 : "Standard question (generated without AI). "}
