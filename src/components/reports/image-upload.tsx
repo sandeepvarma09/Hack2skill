@@ -86,7 +86,6 @@ export function ImageUpload({
           ref={uploadButtonRef}
           type="button"
           disabled={disabled}
-          aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           onClick={() => inputRef.current?.click()}
           onDragOver={(e) => {
