@@ -39,7 +39,7 @@ Without Gemini, reporters enter item details manually. Photos are saved with rep
 | Efficiency | Intake reuses persisted data, matching normalizes the incoming report once, and the [active candidate index](supabase/migrations/006_active_match_candidates.sql) supports the database filter. See [Performance checks](#performance-checks) for the fixture sizes and timings. |
 | Testing | [GitHub CI](.github/workflows/ci.yml) runs unit tests and [Chromium checks](tests/report-browser.test.mjs) covering guest reporting, validation, photos, and API error responses. |
 | Accessibility | The [report form](src/components/reports/report-form.tsx) connects each error or hint to its control. The Chromium suite checks keyboard focus and scans both guest report pages at a mobile viewport. |
-| Problem alignment | Follow the [two-minute walkthrough](docs/DEMO_SCRIPT.md) from reporting a lost item through matching, ownership verification, and handover. |
+| Problem alignment | Open the [live sample case](https://hack2skill-sandy.vercel.app/demo) to see ranked matching and an answer check on fictional data, or follow the [two-minute walkthrough](docs/DEMO_SCRIPT.md) for the full workflow. |
 
 ## Architecture
 
