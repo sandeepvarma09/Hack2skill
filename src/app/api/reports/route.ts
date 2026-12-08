@@ -6,7 +6,6 @@ import { readImageField } from "@/lib/image-check";
 import { clientKey, handleRouteError, jsonError } from "@/lib/api";
 import { runIntake } from "@/lib/agents/orchestrator";
 import { isAdmin, rateLimit } from "@/lib/auth/admin";
-import { getSessionUser } from "@/lib/auth/session";
 
 // Vision + Detective + Verification can take several Gemini calls.
 export const maxDuration = 90;
@@ -49,7 +48,7 @@ export async function POST(request: Request) {
   if (!read.ok) return jsonError(read.status, read.error);
 
   const demoKey = form.get("demoKey");
-  const options: { demoKey?: string; userId?: string | null } = {};
+  const options: { demoKey?: string } = {};
   if (typeof demoKey === "string" && demoKey) {
     if (!(await isAdmin())) return jsonError(401, "Admin login required to create demo records");
     if (!/^demo-[a-z0-9-]{1,40}$/.test(demoKey)) return jsonError(400, "Invalid demo key");
@@ -57,9 +56,6 @@ export async function POST(request: Request) {
   } else if (!(await rateLimit(`report:${clientKey(request)}`))) {
     return jsonError(429, "Too many reports from this connection. Wait a minute and try again.");
   }
-
-  // Sign-in is optional. Keep a profile link when a reporter already has a session.
-  options.userId = (await getSessionUser())?.id ?? null;
 
   try {
     // Orchestrator: save -> Vision -> Detective -> Verification. Agent failures are reported, not fatal.
